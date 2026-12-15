@@ -141,6 +141,27 @@ test('OBS output is read-only, never contains credentials, settings persist, rot
   assert.equal((await f.call(`/overlay/${oldKey}`)).status, 404);
 });
 
+test('OBS keeps its URL and reads an already playing song after a backend restart and token refresh', async t => {
+  let now = 1700000000000, refreshes = 0;
+  const fetchFn = async url => {
+    if (url === 'https://accounts.spotify.com/api/token') { refreshes++; return response({ access_token: 'RENEWED', expires_in: 3600 }); }
+    return response(rawTrack);
+  };
+  const f = await fixture(t, fetchFn, () => now); connectProfile(f.profile, now); f.store.save();
+  const path = `/api/overlay/${f.profile.overlayKey}`;
+  const initial = await (await f.call(path)).json(); assert.equal(initial.status, 'playing');
+  await f.app.close(); now += 3600001;
+  await new Promise(setImmediate); // Let the HTTP client retire the old server's sockets.
+  const restarted = createApp({ store: createStore(f.directory), fetchFn, port: Number(new URL(f.origin).port), now: () => now });
+  await restarted.start();
+  try {
+    const restored = await (await fetch(f.origin + path)).json();
+    assert.equal(restored.status, 'playing'); assert.equal(restored.track.id, initial.track.id);
+    assert.equal(restored.settings.mode, initial.settings.mode); assert.equal(refreshes, 1);
+    assert.equal((await fetch(f.origin + path.replace('/api', ''))).status, 200);
+  } finally { await restarted.close(); }
+});
+
 test('Refresh is deduplicated, accepts rotation, and retains refresh token if not returned', async t => {
   let refreshes = 0, plays = 0; let now = 1700000000000;
   const f = await fixture(t, async (url, options) => {
@@ -225,7 +246,7 @@ test('Static assets resolve; no external JS and no broken DOM references in cont
   const js = await (await f.call('/app.js')).text();
   const requestsJs = await (await f.call('/song-requests.js')).text();
   for (const m of (js + requestsJs).matchAll(/\$\('([^']+)'\)/g)) assert.ok(ids.has(m[1]), `Missing element ${m[1]}`);
-  for (const path of ['/app.js', '/song-requests.js', '/styles.css', '/widget.js', '/widget-state.mjs', '/retro-player.mjs', '/themes.mjs', '/cover-colors.mjs', '/widget.css', '/overlay.html', '/demo-cover.svg', '/quest-parchment.svg', '/favicon.svg', '/help.html', '/auth/complete']) assert.equal((await f.call(path)).status, 200, path);
+  for (const path of ['/app.js', '/song-requests.js', '/styles.css', '/widget.js', '/widget-state.mjs', '/widget-polling.mjs', '/retro-player.mjs', '/themes.mjs', '/cover-colors.mjs', '/widget.css', '/overlay.html', '/demo-cover.svg', '/quest-parchment.svg', '/favicon.svg', '/help.html', '/auth/complete']) assert.equal((await f.call(path)).status, 200, path);
   assert.match(html, /data-theme="warcraft"[^>]*>/);
   assert.equal(/<script[^>]+src="https?:/i.test(html), false);
   const overlay = await (await f.call('/overlay.html')).text();
