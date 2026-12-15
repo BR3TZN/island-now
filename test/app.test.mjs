@@ -246,7 +246,9 @@ test('Static assets resolve; no external JS and no broken DOM references in cont
   const js = await (await f.call('/app.js')).text();
   const requestsJs = await (await f.call('/song-requests.js')).text();
   for (const m of (js + requestsJs).matchAll(/\$\('([^']+)'\)/g)) assert.ok(ids.has(m[1]), `Missing element ${m[1]}`);
-  for (const path of ['/app.js', '/song-requests.js', '/styles.css', '/widget.js', '/widget-state.mjs', '/widget-polling.mjs', '/retro-player.mjs', '/themes.mjs', '/cover-colors.mjs', '/widget.css', '/overlay.html', '/demo-cover.svg', '/quest-parchment.svg', '/favicon.svg', '/help.html', '/auth/complete']) assert.equal((await f.call(path)).status, 200, path);
+  for (const path of ['/app.js', '/song-requests.js', '/styles.css', '/widget.js', '/widget-state.mjs', '/widget-polling.mjs', '/overlay/worker.js', '/retro-player.mjs', '/themes.mjs', '/cover-colors.mjs', '/widget.css', '/overlay.html', '/demo-cover.svg', '/quest-parchment.svg', '/favicon.svg', '/help.html', '/auth/complete']) assert.equal((await f.call(path)).status, 200, path);
+  const worker = await (await f.call('/overlay/worker.js')).text();
+  assert.ok(worker.includes(`island-overlay-shell-${f.state.version}`)); assert.equal(worker.includes('__ISLAND_VERSION__'), false);
   assert.match(html, /data-theme="warcraft"[^>]*>/);
   assert.equal(/<script[^>]+src="https?:/i.test(html), false);
   const overlay = await (await f.call('/overlay.html')).text();

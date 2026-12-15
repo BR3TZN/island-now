@@ -141,6 +141,15 @@ if (preview) {
   window.addEventListener('message', e => { if (e.origin === location.origin && e.source === parent && e.data?.type === 'island-preview') receive(e.data.payload); });
   parent.postMessage({ type: 'island-ready' }, location.origin);
 } else if (key) {
+  if ('serviceWorker' in navigator) {
+    let controlled = !!navigator.serviceWorker.controller, reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (controlled && !reloading) { reloading = true; location.reload(); }
+      controlled = true;
+    });
+    navigator.serviceWorker.register('/overlay/worker.js', { scope: '/overlay/', updateViaCache: 'none' })
+      .catch(() => console.warn('Island Now: OBS-Kaltstartschutz konnte nicht eingerichtet werden.'));
+  }
   startWidgetPolling({ url: `/api/overlay/${key}`, receive, onResume: () => state.reveal() });
 }
 setInterval(draw, 100);
