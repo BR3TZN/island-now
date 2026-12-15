@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.4.5
+
+- OBS-Kaltstartschutz: Die Widget-Seite und ihre Gestaltung werden beim ersten Laden lokal im OBS-Browser gespeichert. Startet OBS nach einem PC-Neustart vor Island Now, kann die bestehende Quelle dadurch trotzdem laden und wartet transparent, bis die Anwendung erreichbar ist. Danach erscheint der aktuelle Song automatisch.
+- Nach diesem Update die Browserquelle einmal bei laufendem Island Now neu laden, damit der Startschutz eingerichtet wird. Die OBS-URL bleibt gleich. Island Now muss weiterhin gestartet werden; dieses Update aktiviert keinen Windows-Autostart.
+- Neuer Browser-Integrationstest: Browser vollständig beenden, Backend ausschalten, Browser mit gespeichertem Profil erneut starten und erst danach das Backend mit einem anderen Song starten.
+
 ## 1.4.4
 
 - Das OBS-Widget nimmt seine Abfragen nach dem Wiederherstellen der Browserquelle und nach Sichtbarkeitswechseln automatisch wieder auf. Der aktuelle Song wird auch im Modus „Bei Songwechsel“ erneut eingeblendet, ohne Spotify neu zu starten.

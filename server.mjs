@@ -69,6 +69,7 @@ export function createApp({ store = createStore(process.env.ISLAND_DATA_DIR || j
     '/auth/complete': ['auth-complete.html', 'text/html'],
     '/widget.js': ['widget.js', 'text/javascript'], '/widget-state.mjs': ['widget-state.mjs', 'text/javascript'], '/widget.css': ['widget.css', 'text/css'],
     '/widget-polling.mjs': ['widget-polling.mjs', 'text/javascript'],
+    '/overlay/worker.js': ['overlay-worker.js', 'text/javascript'],
     '/themes.mjs': ['themes.mjs', 'text/javascript'], '/cover-colors.mjs': ['cover-colors.mjs', 'text/javascript'],
     '/retro-player.mjs': ['retro-player.mjs', 'text/javascript'],
     '/overlay.html': ['overlay.html', 'text/html'], '/demo-cover.svg': ['demo-cover.svg', 'image/svg+xml'],
@@ -219,7 +220,8 @@ export function createApp({ store = createStore(process.env.ISLAND_DATA_DIR || j
       if (overlayPage && !store.state.profiles.some(x => equal(x.overlayKey, overlayPage[1]))) return json(res, 404, { error: 'Overlay-Link ist ungültig.' });
       const file = overlayPage ? ['overlay.html', 'text/html'] : staticFiles[path];
       if (!file) return json(res, 404, { error: 'Nicht gefunden.' });
-      const data = await readFile(join(root, 'public', file[0]));
+      let data = await readFile(join(root, 'public', file[0]));
+      if (path === '/overlay/worker.js') data = Buffer.from(data.toString('utf8').replace('__ISLAND_VERSION__', APP_VERSION));
       res.writeHead(200, { 'Content-Type': `${file[1]}; charset=utf-8` }); res.end(req.method === 'HEAD' ? undefined : data);
     } catch (e) {
       if (!res.headersSent) json(res, e.status || 500, { error: e.status ? e.message : 'Lokaler Fehler. Anwendung neu starten; gespeicherte Daten bleiben erhalten.' });
