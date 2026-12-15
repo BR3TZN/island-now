@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.4.4
+
+- Das OBS-Widget nimmt seine Abfragen nach dem Wiederherstellen der Browserquelle und nach Sichtbarkeitswechseln automatisch wieder auf. Der aktuelle Song wird auch im Modus „Bei Songwechsel“ erneut eingeblendet, ohne Spotify neu zu starten.
+- Verbindungsfehler, vorübergehende HTTP-Fehler und hängende Anfragen werden automatisch erneut versucht. Veraltete Antworten können die wiederhergestellte Anzeige nicht überschreiben; Spotify-Wartezeiten bleiben berücksichtigt.
+
 ## 1.4.3
 
 - Unter **Song Requests → Chat** lässt sich die Erfolgsnachricht im Twitch-Chat pro Spotify-Profil ausschalten. Warteschlange, Verlauf und Abwicklung des Twitch-Rewards funktionieren weiter. Die Nachrichtenvorlage bleibt gespeichert.

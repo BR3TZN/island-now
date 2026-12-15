@@ -1,5 +1,6 @@
 export class WidgetState {
   constructor() { this.data = null; this.lastContact = 0; this.shownAt = 0; this.lastId = null; this.lastStatus = null; this.lastMode = null; this.lastReveal = null; }
+  reveal(now = Date.now()) { this.shownAt = now; }
   update(data, now = Date.now()) {
     const id = data.track?.id;
     const mode = data.settings?.mode || 'change';

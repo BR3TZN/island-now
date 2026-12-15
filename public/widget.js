@@ -1,4 +1,5 @@
 import { WidgetState } from './widget-state.mjs';
+import { startWidgetPolling } from './widget-polling.mjs';
 import { THEME_IDS, MOTION_IDS } from './themes.mjs';
 import { dominantAccent, readableAccent } from './cover-colors.mjs';
 import { createRetroRenderer } from './retro-player.mjs';
@@ -7,7 +8,7 @@ const state = new WidgetState(); const card = $('widget');
 const renderRetro = createRetroRenderer($('retro-player'));
 const preview = new URLSearchParams(location.search).get('preview') === '1';
 const key = location.pathname.match(/^\/overlay\/([A-Za-z0-9_-]{43})$/)?.[1];
-let settings = {}, lastTrack = '', interval;
+let settings = {}, lastTrack = '';
 const coverColors = new Map();
 let trackRevision = 0, lastReveal, appVersion;
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -140,18 +141,6 @@ if (preview) {
   window.addEventListener('message', e => { if (e.origin === location.origin && e.source === parent && e.data?.type === 'island-preview') receive(e.data.payload); });
   parent.postMessage({ type: 'island-ready' }, location.origin);
 } else if (key) {
-  async function poll() {
-    let delay = 2000;
-    try {
-      const res = await fetch(`/api/overlay/${key}`, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
-      const data = await res.json(); receive(data);
-      if (res.status === 404) return;
-      if (data.retryAt) delay = Math.max(2000, data.retryAt - Date.now());
-      else if (data.status === 'idle' || data.status === 'disconnected') delay = 5000;
-      else if (data.status === 'error') delay = 10000;
-    } catch { receive({ status: 'error', track: null, settings }); delay = 5000; }
-    interval = setTimeout(poll, Math.min(delay, 2147483647));
-  }
-  poll(); window.addEventListener('pagehide', () => clearTimeout(interval));
+  startWidgetPolling({ url: `/api/overlay/${key}`, receive, onResume: () => state.reveal() });
 }
 setInterval(draw, 100);
