@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.5.0
+
+- Quellenwahl unter **Widget → Musikquelle**: Spotify, YouTube / YouTube Music oder Automatisch. Automatisch bevorzugt Spotify während der Wiedergabe und übernimmt sonst einen laufenden YouTube-Titel. Gestaltung, Bewegungen, Cover-Akzente und OBS-URL bleiben gemeinsam nutzbar.
+- Neue lokale Browsererweiterung für Chrome und Edge. Unter **Verbindungen → YouTube** herunterladen, entpackt hinzufügen und mit einem fünf Minuten gültigen Einmalcode verknüpfen. Sie überträgt Titel, Künstler beziehungsweise Kanal, Cover und Wiedergabestatus aus YouTube-Tabs auf demselben PC. Kein Google-API-Key erforderlich; es wird kein Audio übertragen. Twitch Song Requests verwenden weiterhin Spotify.
+- Verknüpfungen bleiben nach einem App-Neustart erhalten. Herzschläge erneuern die Anzeige automatisch; geschlossene Tabs, Werbepausen und ausbleibende Meldungen lassen keine veralteten Titel stehen. Bei mehreren laufenden YouTube-Tabs wird der zuletzt gestartete Titel angezeigt.
+- Der Windows-Start prüft bei jedem Start Node.js, die mitgelieferten WebView2-Dateien und die WebView2 Runtime. Das gilt auch beim ersten Start nach einem Update bestehender Installationen. Fehlt die Runtime, wird der offizielle Microsoft-Installer heruntergeladen, seine Signatur geprüft und die Runtime eingerichtet; anschließend öffnet sich das Programmfenster. Internet ist für fehlende Abhängigkeiten erforderlich.
+
 ## 1.4.5
 
 - OBS-Kaltstartschutz: Die Widget-Seite und ihre Gestaltung werden beim ersten Laden lokal im OBS-Browser gespeichert. Startet OBS nach einem PC-Neustart vor Island Now, kann die bestehende Quelle dadurch trotzdem laden und wartet transparent, bis die Anwendung erreichbar ist. Danach erscheint der aktuelle Song automatisch.

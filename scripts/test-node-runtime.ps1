@@ -29,4 +29,9 @@ try {
     if ($Download) { $arguments += $projectRoot }
     & $tests @arguments
     if ($LASTEXITCODE -ne 0) { throw 'Node-Erststart-Pruefung fehlgeschlagen.' }
+    $webviewTests = Join-Path $testRoot 'WebViewRuntimeTests.exe'
+    & $compiler /nologo /target:exe /r:System.Windows.Forms.dll /r:System.Drawing.dll ('/out:' + $webviewTests) (Join-Path $projectRoot 'windows\WebViewRuntime.cs') (Join-Path $projectRoot 'test\WebViewRuntimeTests.cs')
+    if ($LASTEXITCODE -ne 0) { throw 'WebView2-Tests konnten nicht kompiliert werden.' }
+    if ($Download) { & $webviewTests '--download' } else { & $webviewTests }
+    if ($LASTEXITCODE -ne 0) { throw 'WebView2-Erststart-Pruefung fehlgeschlagen.' }
 } finally { Remove-Item -LiteralPath $testRoot -Recurse -Force }

@@ -144,7 +144,8 @@ try {
     }
     $nativeProcess = [System.Diagnostics.Process]::Start($startInfo)
     $healthy = $false
-    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+    $readyDeadline = (Get-Date).AddSeconds(360) # Includes the app's first-run WebView2 installation.
+    while ((Get-Date) -lt $readyDeadline) {
         Start-Sleep -Milliseconds 500
         try { $state = Invoke-RestMethod 'http://127.0.0.1:17657/api/state' -TimeoutSec 1; if ($state.app -eq 'Island Now') { $healthy = $true; break } } catch { }
         if ($nativeProcess.HasExited) { throw 'Die native Tray-Anwendung wurde unerwartet beendet.' }
@@ -157,15 +158,7 @@ try {
         if ($child.ExecutablePath -ne (Join-Path $projectRoot 'runtime\node.exe')) { throw ('Tray verwendet nicht die private Node-Laufzeit. Erwartet: ' + (Join-Path $projectRoot 'runtime\node.exe') + '; Tray-PID: ' + $nativeProcess.Id + '; Kindprozess: ' + ($child | Select-Object ProcessId, ParentProcessId, Name, ExecutablePath | ConvertTo-Json -Compress)) }
         Stop-Process -Id $nativeProcess.Id -Force; $nativeProcess.WaitForExit(5000) | Out-Null
     } else {
-        if ($env:GITHUB_ACTIONS -eq 'true' -and -not (Test-WebViewRuntime)) {
-            # Hosted Windows runner only. Use Microsoft's signed Evergreen bootstrapper.
-            $bootstrapper = Join-Path $testData 'MicrosoftEdgeWebview2Setup.exe'
-            Invoke-WebRequest -UseBasicParsing -TimeoutSec 45 -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $bootstrapper
-            $signature = Get-AuthenticodeSignature -LiteralPath $bootstrapper
-            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation') { throw 'WebView2-Bootstrapper: Microsoft-Signatur fehlt.' }
-            $install = Start-Process -FilePath $bootstrapper -ArgumentList '/silent', '/install' -PassThru
-            if (-not $install.WaitForExit(55000) -or $install.ExitCode -ne 0 -or -not (Test-WebViewRuntime)) { throw 'WebView2 Runtime konnte auf dem Testsystem nicht installiert werden.' }
-        }
+        if (-not (Test-WebViewRuntime)) { throw 'Die Anwendung hat WebView2 vor dem Fensterstart nicht eingerichtet.' }
         Test-DesktopWindow $startInfo $nativeProcess $state
     }
     $stopped = $false

@@ -72,8 +72,9 @@ async function renderTrack(t, hasPrevious) {
   if (ticket !== trackRevision) return;
   $('song-title').textContent = t.title; $('song-artist').textContent = t.artist;
   $('song-title').title = t.title; $('song-artist').title = t.artist;
-  try { const u = new URL(t.url); card.href = u.protocol === 'https:' && u.hostname === 'open.spotify.com' ? u.href : 'https://open.spotify.com'; } catch { card.href = 'https://open.spotify.com'; }
-  card.setAttribute('aria-label', `${t.title} · ${t.artist} auf Spotify öffnen`);
+  const provider = t.source === 'youtube-music' ? 'YouTube Music' : t.source === 'youtube' ? 'YouTube' : 'Spotify';
+  try { const u = new URL(t.url); card.href = u.protocol === 'https:' && !u.username && !u.password && !u.port && ['open.spotify.com', 'www.youtube.com', 'music.youtube.com'].includes(u.hostname) ? u.href : 'https://open.spotify.com'; } catch { card.href = 'https://open.spotify.com'; }
+  card.setAttribute('aria-label', `${t.title} · ${t.artist} auf ${provider} öffnen`);
   if (hasPrevious && mode !== 'none') textElements.forEach(el => el.animate([{ opacity: 0, transform: mode === 'slide' ? 'translateX(14px)' : 'translateX(0)' }, { opacity: 1, transform: 'translateX(0)' }], { duration: duration * .7, easing: 'cubic-bezier(.16,1,.3,1)' }));
   requestAnimationFrame(marquee);
   const image = await loaded;
@@ -99,6 +100,10 @@ function receive(data) {
   if (!data || typeof data !== 'object') return;
   if (data.appVersion) { if (appVersion && data.appVersion !== appVersion) { location.reload(); return; } appVersion = data.appVersion; }
   settings = data.settings || settings; data.settings = settings;
+  const provider = data.source || data.track?.source || 'spotify';
+  $('provider-name').textContent = provider === 'youtube-music' ? 'YouTube Music' : provider === 'youtube' ? 'YouTube' : 'Spotify';
+  $('spotify-logo').hidden = provider !== 'spotify'; $('youtube-logo').hidden = provider === 'spotify';
+  card.dataset.source = provider;
   state.update(data);
   card.dataset.theme = THEME_IDS.includes(settings.theme) ? settings.theme : 'island';
   card.dataset.motion = MOTION_IDS.includes(settings.motion) ? settings.motion : 'fade';

@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Island Now – YouTube",
+  "version": "1.5.0",
+  "minimum_chrome_version": "120",
+  "description": "Zeigt den laufenden Titel aus YouTube und YouTube Music im lokalen Island-Now-Widget an.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Island Now – YouTube", "default_popup": "options.html" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "content_scripts": [{
+    "matches": ["https://www.youtube.com/*", "https://music.youtube.com/*"],
+    "js": ["capture.js", "content.js"],
+    "run_at": "document_idle"
+  }]
+}

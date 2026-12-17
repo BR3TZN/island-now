@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Island Now · YouTube</title><link rel="stylesheet" href="styles.css"><script src="options.js" defer></script></head>
+<body><main><div class="eyebrow">ISLAND NOW</div><h1>YouTube verbinden</h1><p>Übertrage den laufenden Titel aus YouTube und YouTube Music an dein lokales Widget.</p>
+<div id="paired" hidden><strong id="profile"></strong><p>Verbunden. In Island Now als Quelle YouTube oder Automatisch auswählen.</p><button id="disconnect" class="secondary">Verbindung trennen</button></div>
+<form id="pair-form"><label for="code">Verknüpfungscode</label><input id="code" autocomplete="off" placeholder="XXXXX-XXXXX" maxlength="11" required><p class="hint">In Island Now unter Verbindungen → YouTube einen Code erstellen.</p><details><summary>Anderer Port</summary><label for="port">Port von Island Now</label><input id="port" type="number" min="1024" max="65535" value="17653" required></details><button id="connect" type="submit">Mit Island Now verbinden</button></form>
+<p id="status" role="status" aria-live="polite"></p><p class="hint">Island Now und YouTube müssen auf diesem PC laufen. Es werden nur die Wiedergabedaten der YouTube-Seiten übertragen.</p></main></body></html>

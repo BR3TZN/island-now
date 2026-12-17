@@ -1,6 +1,6 @@
 # Island Now
 
-Lokales Spotify-Widget für OBS. Anmeldung im Browser mit OAuth 2.0 und PKCE, automatische Token-Erneuerung, Albumcover, Titel, Interpret, Fortschritt und transparente Browserquelle. Keine Abhängigkeit von Songify oder Textdateien. Unter Windows läuft Island Now im eigenen Fenster mit Tray-Symbol und integrierten GitHub-Updates. Die Anwendung zeigt Metadaten an und gibt keinen Ton aus.
+Lokales Musik-Widget für OBS mit Spotify, YouTube und YouTube Music. Anmeldung im Browser mit OAuth 2.0 und PKCE, automatische Token-Erneuerung, Albumcover, Titel, Interpret, Fortschritt und transparente Browserquelle. Keine Abhängigkeit von Songify oder Textdateien. Unter Windows läuft Island Now im eigenen Fenster mit Tray-Symbol und integrierten GitHub-Updates. Die Anwendung zeigt Metadaten an und gibt keinen Ton aus. Unter **Widget → Musikquelle** wählst du Spotify, YouTube / YouTube Music oder Automatisch.
 
 ## In fünf Schritten starten
 
@@ -20,7 +20,7 @@ Ab Version 1.2.2 prüft der Windows-Start zuerst die Laufzeit. Ohne passende Sys
 
 Im Windows-Release liegen `Island-Now.exe` und die benötigten WebView2-Bibliotheken bei. Beim Start öffnet sich ein eigenes Fenster. **Minimieren** blendet es in den Infobereich aus. **X** beendet die Anwendung samt Widget und Song Requests. Unter **Einstellungen → Windows-Fenster → Beim Klick auf „X“** kannst du stattdessen **Im Infobereich weiterlaufen** wählen. Ein Doppelklick auf das Tray-Symbol oder ein erneuter Start holt das Fenster an seine bisherige Position und Größe zurück. Ist der frühere Bildschirm nicht verfügbar, erscheint es auf einem angeschlossenen Bildschirm. **Beenden** im Tray-Menü beendet die Anwendung immer.
 
-Das Fenster verwendet die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), die zu Windows 11 gehört. Falls sie fehlt, bietet das Fenster einen Download-Link und den Start im Browser an. **Im Browser öffnen** im Tray-Menü bleibt verfügbar. Spotify und Twitch werden weiterhin im Standardbrowser autorisiert.
+Das Fenster verwendet die [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), die häufig bereits auf Windows vorhanden ist. Ab Version 1.5 prüft die EXE bei jedem Start die benötigten Abhängigkeiten, auch bei bestehenden Installationen nach einem Update. Fehlt die WebView2 Runtime, lädt ein Fortschrittsfenster den offiziellen Microsoft-Installer, prüft dessen Microsoft-Signatur und installiert die Runtime. Danach öffnet sich das Programmfenster automatisch. Dafür ist Internet erforderlich. Fehlende mitgelieferte SDK-Dateien werden als unvollständiges Paket gemeldet; dann das Windows-ZIP vollständig entpacken. **Im Browser öffnen** im Tray-Menü bleibt verfügbar. Spotify und Twitch werden weiterhin im Standardbrowser autorisiert.
 
 Für den manuellen Umstieg von Version 1.0 oder 1.1: die bisherige Instanz beenden. Neue Dateien in denselben Ordner entpacken bzw. kopieren und ersetzen. **Den bestehenden `.data`-Ordner behalten.** Darin liegen deine Anmeldung, Profile, Einstellungen und OBS-Links. Anschließend `START-WINDOWS.cmd` starten und das Fenster neu öffnen. In OBS einmalig die Browserquellen-Höhe auf **400 px** setzen. Eine selbst erzeugte `Island-Now.exe` aus der alten Quellversion muss durch die neue Release-EXE ersetzt oder vor dem erneuten Quellpaket-Start entfernt werden.
 
@@ -31,6 +31,17 @@ Das Protokoll liegt unter `.data/tray.log`. Die Konsolenvariante `START-KONSOLE.
 Unter **Einstellungen → Updates** prüft die Oberfläche auf Wunsch beim Öffnen das neueste stabile Release im konfigurierten GitHub-Projekt `BR3TZN/island-now`. Nach einer Bestätigung werden das Paket und seine Prüfsummen geprüft. Unter Windows startet die Anwendung nach einem Update im Tray neu. Per Doppelklick auf das Tray-Symbol öffnest du das Fenster wieder. Anmeldung und Einstellungen bleiben in `.data`. OBS lädt das Widget nach einem Versionswechsel neu. Während des Neustarts kann es kurz ausgeblendet sein.
 
 Der GitHub-Release-Workflow und ein Windows-Publizierungsskript sind vorbereitet. Erst nach der Veröffentlichung ist das Projekt online erreichbar. Die vorherige Entwicklungs-ZIP 1.1 benötigt einmalig ein manuelles Update auf 1.2. [Veröffentlichung und spätere Releases](docs/RELEASES.md).
+
+## YouTube und YouTube Music verbinden
+
+1. Unter **Verbindungen → YouTube** die Browsererweiterung herunterladen und das ZIP vollständig in einen dauerhaften Ordner entpacken. Im enthaltenen Ordner `Island-Now` liegt `manifest.json`.
+2. In Chrome `chrome://extensions` oder in Edge `edge://extensions` öffnen, **Entwicklermodus** aktivieren und **Entpackte Erweiterung laden** wählen. Den Ordner mit `manifest.json` auswählen. Die Erweiterung wird lokal installiert; sie ist nicht im Browser-Store veröffentlicht.
+3. In Island Now einen **Verknüpfungscode erstellen**. In der Erweiterung denselben Code eingeben und verbinden. Der Code ist fünf Minuten und einmalig gültig. Bei einem abweichenden `ISLAND_PORT` den Port in den erweiterten Einstellungen der Erweiterung anpassen. Eine Verbindung gilt für das ausgewählte Profil; zum Wechseln erst trennen und erneut verknüpfen.
+4. Bereits offene YouTube-Tabs einmal neu laden. Einen Titel auf `www.youtube.com` oder `music.youtube.com` abspielen. Unter **Widget → Musikquelle** **YouTube / YouTube Music** oder **Automatisch** wählen. Die bestehende OBS-URL bleibt unverändert.
+
+Die Erweiterung läuft auf demselben PC wie Island Now und OBS. Sie benötigt keinen Google-API-Key und keinen Google-Login in Island Now. Übertragen werden ausschließlich Informationen zur Wiedergabe, keine Audiodaten. Bei regulärem YouTube entspricht der Interpret dem Kanalnamen; YouTube Music liefert die Künstlerangabe. Werbung blendet den betroffenen Titel aus. Sind mehrere YouTube-Tabs aktiv, gilt der zuletzt gestartete Titel; ein anderer laufender Tab übernimmt beim Pausieren. Nach spätestens 15 Sekunden ohne Meldung wird der alte Titel verworfen. App-Neustarts erfordern keine erneute Verknüpfung.
+
+**Automatisch** bevorzugt laufendes Spotify und übernimmt sonst laufendes YouTube. Die Abspielfunktionen und Twitch Song Requests verwenden weiterhin die Spotify-Warteschlange. Die Erweiterung zeigt den tatsächlich im Browser gespielten Titel, sie startet oder steuert keine Musik. Änderungen an der YouTube-Oberfläche können Anpassungen der Erweiterung erfordern. Für ein Erweiterungsupdate neue Dateien in denselben Ordner entpacken und sie auf der Erweiterungsseite neu laden; ein App-Update allein ersetzt keine extern entpackten Erweiterungsdateien.
 
 ## Spotify-App einrichten
 
@@ -117,7 +128,7 @@ Anmeldedaten und Einstellungen liegen verschlüsselt im Ordner `.data`. Der Schl
 
 ## Technischer Aufbau
 
-Node.js ab 22, ausschließlich Node-Standardbibliothek, kein Build und keine npm-Abhängigkeiten. Server standardmäßig nur auf `127.0.0.1`. OAuth mit SHA-256-PKCE, einmaligem State, Browser-Bindung und zehn Minuten gültigem Anmeldeversuch. Keine Tokens im OBS-Link oder Browser-Storage. Gemeinsamer Abfrage-Cache, deduplizierte Token-Erneuerung, begrenzte Wiederholungen, Spotify-429-Backoff, Behandlung von 204/401/403 und verschlüsselte, atomare Speicherung. Cover und Metadaten werden aus Spotify übernommen und zu Spotify verlinkt.
+Node.js ab 22, ausschließlich Node-Standardbibliothek, kein Build und keine npm-Abhängigkeiten. Server standardmäßig nur auf `127.0.0.1`. OAuth mit SHA-256-PKCE, einmaligem State, Browser-Bindung und zehn Minuten gültigem Anmeldeversuch. Keine Spotify-/Twitch-Tokens im OBS-Link oder Browser-Storage. Der separate YouTube-Verbindungsschlüssel liegt ausschließlich im eigenen Erweiterungsspeicher; die App speichert dessen Hash verschlüsselt. Gemeinsamer Abfrage-Cache, deduplizierte Token-Erneuerung, begrenzte Wiederholungen, Spotify-429-Backoff, Behandlung von 204/401/403 und verschlüsselte, atomare Speicherung. Cover und Metadaten verlinken zur gewählten Quelle.
 
 ```text
 server.mjs         Lokaler HTTP-Server und OAuth-Callback
@@ -131,7 +142,7 @@ Start im Terminal: `node server.mjs --open`. Tests: `npm test` oder `node --test
 
 Die Windows-App verwendet Windows Forms, .NET Framework und WebView2. `scripts/build-windows.ps1` lädt das WebView2 SDK mit Prüfsummenprüfung und baut die EXE. Die GitHub-Prüfungen starten die Anwendung, testen das Fenster und prüfen den Start mit privater Node-Laufzeit.
 
-Die automatisierten Tests simulieren Spotify und Twitch. Eine echte Anmeldung kann erst nach Eintragen gültiger Client-IDs und persönlicher Freigabe der Konten geprüft werden.
+Die automatisierten Tests simulieren Spotify, Twitch und die YouTube-Metadaten. Browserprüfungen verwenden ein separates Testprofil. Eine echte Anmeldung kann erst nach Eintragen gültiger Client-IDs und persönlicher Freigabe der Konten geprüft werden.
 
 ## Offizielle Quellen
 
@@ -157,4 +168,4 @@ Unabhängiges Projekt; keine offizielle Spotify-Anwendung. Keine Audiowiedergabe
 
 ## Farben der Bedienoberfläche
 
-Unter **Einstellungen → Oberfläche** zwischen **Neutral dunkel** und **Cover-Farben** wählen. Cover-Farben folgen dem aktuellen Titel des aktiven Spotify-Profils und wechseln weich. Ohne Cover bleibt die Oberfläche neutral. Vor der Anmeldung lässt sich der Effekt anhand des Demo-Covers ansehen. Die Auswahl wird im Fenster bzw. Browser gespeichert und ist unabhängig von der Akzentfarbe des OBS-Widgets.
+Unter **Einstellungen → Oberfläche** zwischen **Neutral dunkel** und **Cover-Farben** wählen. Cover-Farben folgen dem aktuellen Titel der gewählten Quelle und wechseln weich. Ohne Cover bleibt die Oberfläche neutral. Vor der Anmeldung lässt sich der Effekt anhand des Demo-Covers ansehen. Die Auswahl wird im Fenster bzw. Browser gespeichert und ist unabhängig von der Akzentfarbe des OBS-Widgets.
