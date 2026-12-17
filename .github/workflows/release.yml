@@ -34,7 +34,7 @@ jobs:
       - name: Windows-Tray pruefen
         shell: powershell
         run: ./scripts/test-windows.ps1
-      - name: Node-Erststart mit offiziellem Download pruefen
+      - name: Abhaengigkeiten mit offiziellen Downloads pruefen
         shell: powershell
         run: ./scripts/test-node-runtime.ps1 -Download
       - name: Windows-Tray ohne System-Node pruefen
@@ -58,7 +58,7 @@ jobs:
           $changelog = Get-Content CHANGELOG.md -Raw -Encoding UTF8
           $section = [regex]::Match($changelog, ('(?ms)^## ' + [regex]::Escape($version) + '\r?\n(.*?)(?=^## |\z)'))
           if (-not $section.Success) { throw 'Release-Eintrag im CHANGELOG fehlt.' }
-          $notes = "Island Now $version`n`n" + $section.Groups[1].Value.Trim() + "`n`nZIP vollstaendig entpacken und Island-Now.exe starten. Fehlendes Node.js wird beim ersten Start automatisch lokal eingerichtet (Internet erforderlich, keine Adminrechte). Vorhandene Nutzer behalten ihren .data- und runtime-Ordner."
+          $notes = "Island Now $version`n`n" + $section.Groups[1].Value.Trim() + "`n`nZIP vollstaendig entpacken und Island-Now.exe starten. Node.js und Microsoft WebView2 werden bei jedem Start geprueft und bei Bedarf eingerichtet (Internet erforderlich). YouTube unter Verbindungen einmalig mit der dort angebotenen Chrome-/Edge-Erweiterung verknuepfen. Vorhandene Nutzer behalten ihren .data- und runtime-Ordner."
           $notesFile = Join-Path $env:RUNNER_TEMP 'island-release-notes.md'
           Set-Content -LiteralPath $notesFile -Value $notes -Encoding UTF8
           $existingDraft = gh release view $tag --json isDraft --jq '.isDraft' 2>$null

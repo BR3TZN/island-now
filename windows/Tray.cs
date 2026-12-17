@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyTitle("Island Now")]
-[assembly: System.Reflection.AssemblyVersion("1.4.5.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
 
 internal static class IslandNow {
     [STAThread] private static void Main(string[] args) {
@@ -41,6 +41,8 @@ internal static class IslandNow {
                     string root = AppDomain.CurrentDomain.BaseDirectory;
                     if (!File.Exists(Path.Combine(root, "server.mjs"))) throw new FileNotFoundException("ZIP vollständig entpacken. server.mjs fehlt.");
                     string executable = NodeRuntime.EnsureAvailable(root); if (executable == null) return;
+                    // Check on every launch, including the first launch after an update.
+                    if (!WebViewRuntime.EnsureAvailable(root)) return;
                     using (var app = new TrayContext(url, Array.IndexOf(args, "--quiet") >= 0, executable, wake)) Application.Run(app);
                 }
             }

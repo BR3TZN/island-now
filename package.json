@@ -1,9 +1,9 @@
 {
   "name": "island-now",
-  "version": "1.4.5",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
-  "description": "Lokales Now-Playing-Widget für OBS mit Spotify OAuth PKCE",
+  "description": "Lokales Now-Playing-Widget für OBS mit Spotify, YouTube und YouTube Music",
   "engines": { "node": ">=22" },
   "scripts": {
     "start": "node server.mjs --open",

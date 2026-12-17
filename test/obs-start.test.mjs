@@ -10,4 +10,5 @@ test('OBS cold start: a fresh browser process recovers the current song when the
 }, async () => {
   const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('../scripts/check-obs-start.mjs', import.meta.url))], { timeout: 85000 });
   assert.match(stdout, /OBS-Kaltstart: neuer Browserprozess startet ohne Backend/);
+  assert.match(stdout, /YouTube: echte DOM-Abfragen, Quellenwechsel im selben Widget/);
 });

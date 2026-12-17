@@ -181,3 +181,5 @@ button:disabled{cursor:default}.text-button{color:#c3c1cd;font-size:11px}.text-b
 .quest-art b{width:40px;height:15px;top:0;border-radius:1px;background:linear-gradient(120deg,#f3dba8,#bf8c54)}
 .quest-art b::after{top:4px;left:5px;width:22px;height:2px;background:#54321c;box-shadow:0 4px 0 -0.4px #785032}
 .quest-art em{left:4px;bottom:2px;width:39px;height:2px;background:#e7b84f}
+
+.youtube-steps{display:grid;gap:22px;padding-left:22px;margin:25px 0}.youtube-steps li{padding-left:7px}.youtube-steps li::marker{color:var(--ui-accent);font-weight:750}.youtube-steps p{color:var(--muted);font-size:13px;line-height:1.6;margin:6px 0 11px}.youtube-steps code{color:var(--text);overflow-wrap:anywhere}.youtube-pairing{padding:18px;border:1px solid var(--ui-accent);border-radius:10px;background:color-mix(in srgb,var(--ui-accent) 7%,var(--panel))}.youtube-pairing label{display:block;font-size:12px;color:var(--muted);margin-bottom:9px}#youtube-code{font-size:21px;font-weight:750;letter-spacing:3px}#youtube-notice.error{color:var(--error)}.source-panel .preference-body>a{display:inline-block;margin-top:8px;color:var(--ui-accent);font-size:12px}

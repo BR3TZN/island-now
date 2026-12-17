@@ -1,18 +1,20 @@
 import { THEME_ACCENTS } from './themes.mjs';
 import { dominantAccent } from './cover-colors.mjs';
 import { bindSongRequests } from './song-requests.js';
+import { bindYouTube } from './youtube.js';
 const $ = id => document.getElementById(id);
 let app, activeId, settings, csrf, saveTimer, toastTimer, revision = 0, saveQueue = Promise.resolve();
 let previewMode = 'demo', lastLive = null, demoIndex = 0, demoStarted = Date.now(), testingUntil = 0, previewReady = false;
 let clientIdTimer;
 let updateState, updateTimer, updateWasStarted = false;
 let appearance = 'neutral', appearanceCover, appearanceRevision = 0;
-let requestsPanel;
+let requestsPanel, youtubePanel;
 const pageAccents = new Map(), neutralAccent = '#c5b6ff';
 const nativeWindow = new URLSearchParams(location.search).get('desktop') === '1';
 const spotifyLogins = new Map();
 const workspaceRoutes = {
   '#studio': ['widget', 'Widget'], '#connection': ['connection', 'Verbindungen'],
+  '#connection-youtube': ['connection', 'Verbindungen'],
   '#song-requests': ['requests', 'Song Requests', 'setup'],
   '#song-requests-chat': ['requests', 'Song Requests', 'chat'],
   '#song-requests-verlauf': ['requests', 'Song Requests', 'history'],
@@ -49,6 +51,9 @@ function renderWorkspaceRoute(scroll = false) {
     link.tabIndex = selected ? 0 : -1;
   }
   if (view !== 'connection') concealClientId();
+  const connectionTab = location.hash === '#connection-youtube' ? 'youtube' : 'spotify';
+  for (const panel of document.querySelectorAll('[data-connection-panel]')) panel.hidden = panel.dataset.connectionPanel !== connectionTab;
+  for (const tab of document.querySelectorAll('[data-connection-tab]')) { const selected = tab.dataset.connectionTab === connectionTab; tab.setAttribute('aria-selected', selected); tab.tabIndex = selected ? 0 : -1; }
   if (view === 'widget') fitPreview();
   if (scroll) window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -56,26 +61,28 @@ function navigate(hash) {
   if (location.hash !== hash) { history.pushState({}, '', hash); renderWorkspaceRoute(true); }
 }
 function bindWorkspaceRoutes() {
-  const tabs = [...document.querySelectorAll('[data-request-tab]')];
-  for (const link of document.querySelectorAll('[data-workspace], [data-request-tab], .brand')) {
+  for (const link of document.querySelectorAll('[data-workspace], [data-request-tab], [data-connection-tab], .brand')) {
     link.addEventListener('click', e => {
       if (e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault(); navigate(link.hash);
     });
   }
-  for (const [i, tab] of tabs.entries()) tab.addEventListener('keydown', e => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    const index = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : step ? (i + step + tabs.length) % tabs.length : -1;
-    if (index < 0 && e.key !== ' ') return;
-    e.preventDefault(); const next = tabs[index < 0 ? i : index];
-    navigate(next.hash); next.focus();
-  });
+  for (const selector of ['[data-request-tab]', '[data-connection-tab]']) {
+    const tabs = [...document.querySelectorAll(selector)];
+    for (const [i, tab] of tabs.entries()) tab.addEventListener('keydown', e => {
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      const index = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : step ? (i + step + tabs.length) % tabs.length : -1;
+      if (index < 0 && e.key !== ' ') return;
+      e.preventDefault(); const next = tabs[index < 0 ? i : index];
+      navigate(next.hash); next.focus();
+    });
+  }
   window.addEventListener('hashchange', () => renderWorkspaceRoute(true));
   renderWorkspaceRoute();
 }
 async function syncAppearance() {
-  // Follow the active Spotify account even when the widget preview shows a demo.
-  const cover = appearance === 'cover' ? (active()?.connected ? lastLive?.track?.cover : previewMode === 'demo' ? '/demo-cover.svg' : '') || '' : '';
+  // Follow the selected source even when the widget preview shows a demo.
+  const cover = appearance === 'cover' ? (lastLive?.track?.cover || (previewMode === 'demo' ? '/demo-cover.svg' : '')) : '';
   if (cover === appearanceCover) return;
   appearanceCover = cover;
   const rev = ++appearanceRevision;
@@ -103,16 +110,25 @@ function refreshProfileList() {
 function renderConnection() {
   const p = active();
   concealClientId();
-  $('connection-badge').classList.toggle('connected', p.connected);
-  $('connection-badge').replaceChildren(Object.assign(document.createElement('span'), { className: 'dot' }), document.createTextNode(p.connected ? 'Spotify verbunden' : 'Nicht verbunden'));
-  $('nav-dot').classList.toggle('connected', p.connected);
+  renderSourceBadge();
   $('profile-label').value = p.label; $('client-id').value = p.clientId;
   $('disconnect').hidden = !p.connected;
   $('connect').lastChild.textContent = p.connected ? ' Spotify erneut verbinden' : ' Mit Spotify verbinden';
   $('overlay-url').value = p.overlayUrl; $('open-overlay').href = p.overlayUrl;
   $('redirect-uri').value = app.redirectUri;
 }
+function renderSourceBadge() {
+  const p = active(); if (!p) return;
+  const source = settings?.source || 'spotify';
+  const connected = source === 'youtube' ? p.youtube?.connected : source === 'auto' ? p.connected || p.youtube?.connected : p.connected;
+  const label = source === 'youtube' ? connected ? 'YouTube verbunden' : 'YouTube wartet' : source === 'auto' ? 'Automatische Quelle' : p.connected ? 'Spotify verbunden' : 'Spotify nicht verbunden';
+  $('connection-badge').classList.toggle('connected', !!connected);
+  $('connection-badge').replaceChildren(Object.assign(document.createElement('span'), { className: 'dot' }), document.createTextNode(label));
+  $('nav-dot').classList.toggle('connected', !!connected);
+}
 function renderSettings() {
+  $('playback-source').value = settings.source || 'spotify';
+  $('source-hint').textContent = settings.source === 'auto' ? 'Spotify hat Vorrang, solange dort Musik läuft. Sonst übernimmt YouTube.' : settings.source === 'youtube' ? 'YouTube oder YouTube Music über die verknüpfte Browsererweiterung.' : 'Aktueller Titel des verbundenen Spotify-Kontos.';
   document.querySelectorAll('button[data-theme]').forEach(el => { const on = el.dataset.theme === settings.theme; el.classList.toggle('selected', on); el.setAttribute('aria-pressed', on); });
   document.querySelectorAll('[data-color]').forEach(el => { const on = el.dataset.color === settings.accent; el.classList.toggle('selected', on); el.setAttribute('aria-pressed', on); });
   document.querySelectorAll('[data-mode]').forEach(el => { const on = el.dataset.mode === settings.mode; el.classList.toggle('selected', on); el.setAttribute('aria-pressed', on); });
@@ -131,9 +147,10 @@ function renderSettings() {
 }
 function selectProfile(id) {
   activeId = id; remember(); const p = active(); settings = { ...p.settings }; lastLive = null;
-  testingUntil = 0; previewMode = p.connected ? 'live' : 'demo';
+  testingUntil = 0; previewMode = p.connected || p.youtube?.paired ? 'live' : 'demo';
   refreshProfileList(); renderConnection(); renderSettings(); renderPreviewMode();
   requestsPanel.select(id);
+  youtubePanel.select(id);
   $('playback-status').textContent = p.connected ? 'Spotify-Verbindung wird geprüft …' : 'Noch kein Spotify-Konto verbunden.';
   $('playback-status').classList.remove('error'); pollPlayback();
 }
@@ -180,7 +197,7 @@ function renderPreviewMode() {
   $('demo-mode').classList.toggle('selected', previewMode === 'demo'); $('demo-mode').setAttribute('aria-pressed', previewMode === 'demo');
   $('live-mode').classList.toggle('selected', previewMode === 'live'); $('live-mode').setAttribute('aria-pressed', previewMode === 'live');
   $('demo-badge').textContent = previewMode === 'demo' ? 'DEMO' : 'LIVE'; $('demo-next').hidden = previewMode !== 'demo';
-  $('stage-caption').textContent = previewMode === 'demo' ? 'Beispieltitel · keine Spotify-Verbindung nötig' : 'Aktueller Titel deines verbundenen Kontos';
+  $('stage-caption').textContent = previewMode === 'demo' ? 'Beispieltitel · keine Verbindung nötig' : 'Aktueller Titel der gewählten Quelle';
   pushPreview();
 }
 function pushPreview() {
@@ -192,12 +209,13 @@ function pushPreview() {
   // Keep the design preview visible; the test button uses the actual visibility settings.
   payload = { ...payload, settings: { ...settings, ...(Date.now() < testingUntil ? {} : { mode: 'always' }) }, reveal: `preview-${testingUntil}` };
   $('stage-empty').hidden = previewMode === 'demo' || !!payload.track;
-  if (previewMode === 'live' && !payload.track) $('stage-empty').textContent = payload.status === 'error' ? payload.message : active().connected ? 'In Spotify einen Titel starten. Das Widget erscheint automatisch.' : 'Spotify verbinden und einen Titel abspielen.';
+  if (previewMode === 'live' && !payload.track) $('stage-empty').textContent = payload.status === 'error' ? payload.message : settings.source === 'youtube' ? 'YouTube-Erweiterung verknüpfen und einen Titel im Browser starten.' : settings.source === 'auto' ? 'Einen Titel in Spotify oder YouTube starten.' : active().connected ? 'In Spotify einen Titel starten. Das Widget erscheint automatisch.' : 'Spotify verbinden und einen Titel abspielen.';
   $('preview').contentWindow.postMessage({ type: 'island-preview', payload }, location.origin);
 }
 let playbackPending = false;
 async function pollPlayback() {
-  const p = active(); if (!p || !p.connected || playbackPending) { if (p && !p.connected) lastLive = null; pushPreview(); return; }
+  const p = active(); if (!p || playbackPending) return;
+  if (!p.connected && (!settings.source || settings.source === 'spotify')) { lastLive = null; pushPreview(); return; }
   const id = p.id; playbackPending = true;
   try {
     const data = await api(`/api/profiles/${id}/playback`); if (id !== activeId) return;
@@ -205,9 +223,9 @@ async function pollPlayback() {
     if (data.status === 'error') {
       el.textContent = data.message;
       if (data.code === 'reauth') { p.connected = false; renderConnection(); }
-    } else if (data.status === 'disconnected') { p.connected = false; renderConnection(); el.textContent = 'Spotify erneut verbinden.'; }
+    } else if (data.status === 'disconnected') { if (data.source === 'spotify') { p.connected = false; renderConnection(); } el.textContent = data.source === 'youtube' ? 'YouTube-Erweiterung verknüpfen.' : 'Spotify erneut verbinden.'; }
     else if (data.track) el.textContent = `${data.status === 'paused' ? 'Pausiert' : 'Läuft gerade'}: ${data.track.title} · ${data.track.artist}`;
-    else el.textContent = 'Verbunden. Momentan wird kein Titel abgespielt.';
+    else el.textContent = 'Momentan wird kein Titel über die gewählte Quelle abgespielt.';
     pushPreview();
   } catch { if (id === activeId) { $('playback-status').textContent = 'Die lokale Anwendung antwortet nicht. Das Startfenster prüfen und bei Bedarf neu starten.'; $('playback-status').classList.add('error'); lastLive = { status: 'error', track: null, message: 'Lokale Verbindung unterbrochen.' }; pushPreview(); } }
   finally { playbackPending = false; }
@@ -291,6 +309,11 @@ function bind() {
     await flushSave();
     await startSpotifyConnection(id, 'song-requests');
   } });
+  youtubePanel = bindYouTube({ api, onState: (id, state) => { const p = app.profiles.find(p => p.id === id); if (p) p.youtube = state; if (id === activeId) renderSourceBadge(); } });
+  $('playback-source').onchange = async event => {
+    changeSetting('source', event.target.value); lastLive = null; previewMode = 'live'; renderSourceBadge(); renderPreviewMode();
+    try { await flushSave(); pollPlayback(); } catch {}
+  };
   bindWorkspaceRoutes();
   renderDesktop();
   $('desktop-close-action').onchange = async e => {
@@ -344,7 +367,7 @@ function bind() {
   $('demo-next').onclick = () => { demoIndex = (demoIndex + 1) % demos.length; demoStarted = Date.now(); pushPreview(); };
   $('preview-reveal').onclick = async () => {
     testingUntil = Date.now() + settings.displaySeconds * 1000 + 2500; pushPreview();
-    if (previewMode === 'live' && active().connected) {
+    if (previewMode === 'live') {
       try { await flushSave(); await api(`/api/profiles/${activeId}/reveal`, 'POST', {}); toast('Auch in OBS erneut eingeblendet.'); } catch (e) { message(e.message, true); }
     } else toast(settings.mode === 'change' ? `Demo blendet sich nach ${settings.displaySeconds} Sekunden aus.` : 'Dauerhafte Einblendung aktiv.');
   };

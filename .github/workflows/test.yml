@@ -28,7 +28,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: ./scripts/test-windows.ps1
-      - name: Node-Erststart mit offiziellem Download pruefen
+      - name: Abhaengigkeiten mit offiziellen Downloads pruefen
         if: runner.os == 'Windows'
         shell: powershell
         run: ./scripts/test-node-runtime.ps1 -Download

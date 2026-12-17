@@ -12,6 +12,8 @@ import { SongRequests } from './lib/song-requests.mjs';
 import { CoverCache } from './lib/covers.mjs';
 import { UpdateService } from './lib/updates.mjs';
 import { APP_VERSION } from './lib/version.mjs';
+import { YouTubeBridge, YOUTUBE_EXTENSION_FILES, extensionPath } from './lib/youtube.mjs';
+import { writeZip } from './lib/archive.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const random = () => randomBytes(32).toString('base64url');
@@ -32,13 +34,22 @@ export function createApp({ store = createStore(process.env.ISLAND_DATA_DIR || j
   const spotify = new SpotifyService({ store, fetchFn, now, onAuthChange: p => songRequests.sync(p) });
   const songRequests = new SongRequests({ store, spotify, fetchFn, now, connectWebSocket });
   const covers = new CoverCache(fetchFn);
+  const youtube = new YouTubeBridge({ store, now });
+  const playbackFor = async p => {
+    const source = p.settings?.source || 'spotify';
+    if (source === 'youtube') return youtube.playback(p);
+    const data = { ...await spotify.playback(p), source: 'spotify' };
+    if (source !== 'auto' || data.status === 'playing') return data;
+    const video = youtube.playback(p);
+    return video.status === 'playing' || !data.track && video.track ? video : data.track ? data : video.status === 'disconnected' ? data : video;
+  };
   const updates = new UpdateService({ root, ...updateOptions });
   const csrf = random(); const pending = new Map(); const launches = new Map(); const reveals = new Map();
   let origin = `http://127.0.0.1:${port}`;
   const callback = () => `${origin}/auth/callback`;
   const coverHash = url => createHash('sha256').update(url).digest('hex').slice(0, 16);
   const playbackView = (p, data) => data.track?.cover ? { ...data, track: { ...data.track, cover: `/api/cover/${p.overlayKey}/${coverHash(data.track.cover)}` } } : data;
-  const publicProfile = p => ({ id: p.id, label: p.label, clientId: p.clientId, connected: spotify.connected(p), connectedAt: p.connectedAt || null, settings: p.settings, overlayUrl: `${origin}/overlay/${p.overlayKey}` });
+  const publicProfile = p => ({ id: p.id, label: p.label, clientId: p.clientId, connected: spotify.connected(p), connectedAt: p.connectedAt || null, youtube: youtube.view(p), settings: { ...DEFAULT_SETTINGS, ...p.settings }, overlayUrl: `${origin}/overlay/${p.overlayKey}` });
   const json = (res, status, data) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); };
   const redirect = (res, url, cookie) => { res.writeHead(303, { Location: url, ...(cookie ? { 'Set-Cookie': cookie } : {}) }); res.end(); };
   const errorRedirect = (res, code) => redirect(res, `/?error=${code}`);
@@ -66,6 +77,7 @@ export function createApp({ store = createStore(process.env.ISLAND_DATA_DIR || j
   const staticFiles = {
     '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/styles.css': ['styles.css', 'text/css'],
     '/song-requests.js': ['song-requests.js', 'text/javascript'],
+    '/youtube.js': ['youtube.js', 'text/javascript'],
     '/auth/complete': ['auth-complete.html', 'text/html'],
     '/widget.js': ['widget.js', 'text/javascript'], '/widget-state.mjs': ['widget-state.mjs', 'text/javascript'], '/widget.css': ['widget.css', 'text/css'],
     '/widget-polling.mjs': ['widget-polling.mjs', 'text/javascript'],
@@ -85,10 +97,44 @@ export function createApp({ store = createStore(process.env.ISLAND_DATA_DIR || j
       if (req.headers.host === `localhost:${actualPort}` && req.method === 'GET') return redirect(res, `${origin}${req.url.startsWith('/') && !req.url.startsWith('//') ? req.url : '/'}`);
       if (req.headers.host !== `127.0.0.1:${actualPort}`) return json(res, 403, { error: 'Anwendung über 127.0.0.1 öffnen.' });
       const url = new URL(req.url, origin); const path = url.pathname;
+      const bridge = ['/api/youtube/pair', '/api/youtube/playback', '/api/youtube/disconnect'].includes(path);
+      if (bridge) {
+        const requestOrigin = req.headers.origin;
+        if (requestOrigin && !/^chrome-extension:\/\/[a-p]{32}$/.test(requestOrigin)) return json(res, 403, { error: 'Diese Schnittstelle ist für die YouTube-Erweiterung reserviert.' });
+        if (requestOrigin) { res.setHeader('Access-Control-Allow-Origin', requestOrigin); res.setHeader('Vary', 'Origin'); }
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204, { 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' }); return res.end();
+        }
+      }
       if (!['GET', 'HEAD', 'POST', 'PATCH', 'DELETE'].includes(req.method)) return json(res, 405, { error: 'Methode nicht erlaubt.' });
       if (['POST', 'PATCH', 'DELETE'].includes(req.method)) {
-        if (req.headers.origin !== origin || !equal(req.headers['x-island-csrf'], csrf)) return json(res, 403, { error: 'Die Browser-Sitzung ist abgelaufen. Seite neu laden.' });
+        if (!bridge && (req.headers.origin !== origin || !equal(req.headers['x-island-csrf'], csrf))) return json(res, 403, { error: 'Die Browser-Sitzung ist abgelaufen. Seite neu laden.' });
         if (!String(req.headers['content-type'] || '').startsWith('application/json')) return json(res, 415, { error: 'JSON erforderlich.' });
+      }
+      if (bridge && req.method === 'POST') {
+        const input = await body(req);
+        if (path === '/api/youtube/pair') return json(res, 200, youtube.pair(input));
+        const p = youtube.authenticate(req.headers.authorization);
+        if (path === '/api/youtube/disconnect') youtube.disconnect(p); else youtube.accept(p, input);
+        return json(res, 200, { ok: true });
+      }
+      if (path === '/api/youtube/extension.zip' && req.method === 'GET') {
+        const entries = new Map();
+        for (const file of YOUTUBE_EXTENSION_FILES) entries.set(file, await readFile(join(root, 'public', 'youtube-extension', file)));
+        const zip = writeZip(entries, extensionPath);
+        res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="Island-Now-YouTube-Erweiterung.zip"', 'Content-Length': zip.length }); return res.end(zip);
+      }
+      const youtubeProfile = path.match(/^\/api\/profiles\/([a-f0-9]{24})\/youtube(?:\/(pair|disconnect))?$/);
+      if (youtubeProfile) {
+        const p = store.state.profiles.find(p => p.id === youtubeProfile[1]);
+        if (!p) return json(res, 404, { error: 'Profil nicht gefunden.' });
+        if (req.method === 'GET' && !youtubeProfile[2]) return json(res, 200, youtube.view(p));
+        if (req.method === 'POST' && ['pair', 'disconnect'].includes(youtubeProfile[2])) {
+          await body(req);
+          if (youtubeProfile[2] === 'pair') return json(res, 200, youtube.begin(p));
+          youtube.disconnect(p); return json(res, 200, youtube.view(p));
+        }
+        return json(res, 405, { error: 'Methode nicht erlaubt.' });
       }
       if (path === '/api/state' && req.method === 'GET') return json(res, 200, { app: 'Island Now', version: APP_VERSION, csrf, redirectUri: callback(), desktop: desktop(), profiles: store.state.profiles.map(publicProfile) });
       if (path === '/api/desktop' && req.method === 'PATCH') {
@@ -166,7 +212,7 @@ export function createApp({ store = createStore(process.env.ISLAND_DATA_DIR || j
         }
         if (action === 'rotate' && req.method === 'POST') { await body(req); p.overlayKey = random(); store.save(); return json(res, 200, publicProfile(p)); }
         if (action === 'reveal' && req.method === 'POST') { await body(req); const stamp = random(); reveals.set(p.id, stamp); return json(res, 200, { ok: true }); }
-        if (action === 'playback' && req.method === 'GET') return json(res, 200, playbackView(p, await spotify.playback(p)));
+        if (action === 'playback' && req.method === 'GET') return json(res, 200, playbackView(p, await playbackFor(p)));
         return json(res, 405, { error: 'Methode nicht erlaubt.' });
       }
       const launch = path.match(/^\/auth\/launch\/([A-Za-z0-9_-]{43})$/);
@@ -202,13 +248,13 @@ export function createApp({ store = createStore(process.env.ISLAND_DATA_DIR || j
       if (overlayMatch && req.method === 'GET') {
         const p = store.state.profiles.find(x => equal(x.overlayKey, overlayMatch[1]));
         if (!p) return json(res, 404, { status: 'invalid', track: null });
-        return json(res, 200, { ...playbackView(p, await spotify.playback(p)), appVersion: APP_VERSION, settings: p.settings, reveal: reveals.get(p.id) || null });
+        return json(res, 200, { ...playbackView(p, await playbackFor(p)), appVersion: APP_VERSION, settings: { ...DEFAULT_SETTINGS, ...p.settings }, reveal: reveals.get(p.id) || null });
       }
       const coverMatch = path.match(/^\/api\/cover\/([A-Za-z0-9_-]{43})\/([a-f0-9]{16})$/);
       if (coverMatch && req.method === 'GET') {
         const p = store.state.profiles.find(x => equal(x.overlayKey, coverMatch[1]));
         if (!p) return json(res, 404, { error: 'Cover nicht verfügbar.' });
-        const playback = await spotify.playback(p);
+        const playback = await playbackFor(p);
         if (!playback.track?.cover || coverHash(playback.track.cover) !== coverMatch[2]) return json(res, 404, { error: 'Cover nicht verfügbar.' });
         try {
           const image = await covers.get(playback.track.cover);
@@ -230,7 +276,7 @@ export function createApp({ store = createStore(process.env.ISLAND_DATA_DIR || j
   });
   server.requestTimeout = 20000; server.headersTimeout = 15000;
   server.on('close', () => songRequests.stop());
-  return { server, store, spotify, songRequests, updates, get origin() { return origin; },
+  return { server, store, spotify, youtube, songRequests, updates, get origin() { return origin; },
     async start() {
       await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve); });
       origin = `http://127.0.0.1:${server.address().port}`; songRequests.start();
