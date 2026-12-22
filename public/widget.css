@@ -228,3 +228,6 @@
 .custom-image-fallback{position:absolute;inset:0;display:grid;place-items:center;font-size:44px;font-weight:700;color:color-mix(in srgb,currentColor 65%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 32%,#171821),color-mix(in srgb,var(--accent) 10%,#171821))}
 .custom-progress .progress-line{display:block}.custom-progress .line-fill{stroke-width:var(--custom-stroke,4)}.custom-progress .line-trail{stroke-width:var(--custom-stroke,4)}
 .custom-ring svg,.custom-icon svg{display:block;width:100%;height:100%}.custom-ring .line-fill{stroke-linecap:round}.custom-icon{display:grid;place-items:center}
+#widget.no-progress .progress-row{display:none}
+#widget[data-theme=note] .progress-track{color:color-mix(in srgb,var(--accent) 45%,#294955)}
+#widget[data-theme=note] .progress-fill{background:color-mix(in srgb,var(--accent) 45%,#294955)}

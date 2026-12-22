@@ -34,9 +34,10 @@ try {
   const origin = await app.start(), profile = store.state.profiles[0];
   Object.assign(profile, { clientId: 'a'.repeat(32), accessToken: 'NOT-A-REAL-TOKEN', refreshToken: 'NOT-A-REAL-TOKEN', expiresAt: Date.now() + 3600000, connectedAt: Date.now() }); store.save();
   browser = await openTestBrowser({ root, width: 900, height: 900 });
+  await browser.command('Page.addScriptToEvaluateOnNewDocument', { source: "window.addEventListener('message', event => { if (event.origin === location.origin && event.data?.type === 'island-ready') document.documentElement.dataset.testReady = 'true'; });" });
   await browser.command('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
   await browser.navigate(origin + '/overlay.html?preview=1');
-  await browser.waitFor("!!document.getElementById('widget')");
+  await browser.waitFor("document.documentElement.dataset.testReady === 'true'");
   const track = { id: 'visual-song', title: 'Nightcall', artist: 'Kavinsky', album: 'Nightcall', cover: origin + '/demo-cover.svg', url: 'https://open.spotify.com/track/test', duration: 243000, progress: 114000, isPlaying: false };
   for (const theme of THEME_IDS) {
     for (const width of [320, 600, 720]) {

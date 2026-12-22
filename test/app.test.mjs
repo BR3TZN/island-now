@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { THEME_IDS } from '../public/themes.mjs';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -260,18 +261,18 @@ test('Static assets resolve; no external JS and no broken DOM references in cont
   assert.equal(/\.innerHTML\s*=/.test(js + requestsJs + youtubeJs + editorJs + widget), false);
 });
 
-test('All seven themes, cover colors and animation settings survive persistence', async t => {
+test('All widget themes, cover colors and animation settings survive persistence', async t => {
   const f = await fixture(t, async () => response(null, 204));
-  for (const theme of ['island', 'studio', 'compact', 'cyberpunk', 'forza', 'linamp', 'warcraft']) {
+  for (const theme of THEME_IDS) {
     const result = await (await f.call(`/api/profiles/${f.profile.id}`, 'PATCH', { settings: { theme, accentMode: 'cover', motion: 'top', motionDuration: 950, trackTransition: 'slide' } })).json();
     assert.equal(result.settings.theme, theme); assert.equal(result.settings.accentMode, 'cover');
     const restored = createStore(f.directory).state.profiles[0].settings;
     assert.equal(restored.theme, theme); assert.equal(restored.motion, 'top'); assert.equal(restored.motionDuration, 950); assert.equal(restored.trackTransition, 'slide');
   }
   const safe = settingsFrom({ theme: 'unknown', motion: 'url(evil)', motionDuration: 999999, trackTransition: 'bad', accentMode: 'bad' }, f.profile.settings);
-  assert.equal(safe.theme, 'warcraft'); assert.equal(safe.motion, 'top'); assert.equal(safe.trackTransition, 'slide'); assert.equal(safe.accentMode, 'cover'); assert.equal(safe.motionDuration, 1500);
+  assert.equal(safe.theme, 'custom'); assert.equal(safe.motion, 'top'); assert.equal(safe.trackTransition, 'slide'); assert.equal(safe.accentMode, 'cover'); assert.equal(safe.motionDuration, 1500);
   const overlay = await (await f.call(`/api/overlay/${f.profile.overlayKey}`)).json();
-  assert.equal(overlay.settings.theme, 'warcraft');
+  assert.equal(overlay.settings.theme, 'custom');
 });
 
 test('Cover colors favor dominant colored areas, keep contrast and provide fallback', () => {
