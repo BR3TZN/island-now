@@ -146,6 +146,8 @@ function renderSettings() {
   $('motion-duration').value = settings.motionDuration || 650; $('motion-duration-value').textContent = `${((settings.motionDuration || 650) / 1000).toLocaleString('de-AT')} s`;
   $('theme-hint').hidden = settings.theme !== 'linamp';
   $('width').value = settings.width; $('width-value').textContent = `${settings.width} px`;
+  $('width').disabled = settings.theme === 'custom';
+  if (settings.theme === 'custom') $('width-value').textContent = `${settings.customWidget?.width || 800} px · Editor`;
   $('display-seconds').value = Math.min(60, settings.displaySeconds); $('seconds-value').textContent = `${settings.displaySeconds} s`;
   $('duration-control').hidden = settings.mode === 'always';
   $('mode-hint').textContent = settings.mode === 'change' ? 'Erscheint bei einem neuen Titel und blendet sich danach wieder aus.' : 'Bleibt während der Wiedergabe sichtbar. Titelwechsel werden automatisch übernommen.';

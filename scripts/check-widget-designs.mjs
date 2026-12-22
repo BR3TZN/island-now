@@ -52,6 +52,7 @@ try {
       reports.push({ theme, width, height: rect.height });
       if (width === 600 && ['bar', 'dynamic', 'note', 'cards', 'window', 'custom'].includes(theme)) {
         await browser.waitFor("document.getElementById('cover').complete");
+        await browser.evaluate("Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})))");
         await screenshot(theme, { x: Math.max(0, rect.x - 8), y: Math.max(0, rect.y - 8), width: rect.width + 16, height: rect.height + 16 });
       }
     }
@@ -61,6 +62,14 @@ try {
     await browser.evaluate(`window.postMessage({ type: 'island-preview', payload: ${JSON.stringify({ status: 'paused', receivedAt: Date.now(), track, settings })} }, location.origin)`);
     await browser.waitFor(`document.getElementById('widget').dataset.progressShape === ${JSON.stringify(shape)}`);
     const ratio = await browser.evaluate("parseFloat(document.getElementById('progress-fill').style.width)"); assert.ok(Math.abs(ratio - 114000 / 243000 * 100) < .1);
+    if (shape !== 'straight') assert.equal(await browser.evaluate("getComputedStyle(document.querySelector('.progress-track')).backgroundColor"), 'rgba(0, 0, 0, 0)');
+  }
+  for (const theme of THEME_IDS) {
+    const settings = { theme, width: 600, mode: 'always', hidePaused: false, showCover: false, showProgress: false, showTime: false, motion: 'none', trackTransition: 'none' };
+    await browser.evaluate(`window.postMessage({ type: 'island-preview', payload: ${JSON.stringify({ status: 'paused', receivedAt: Date.now(), track, settings })} }, location.origin)`);
+    await browser.waitFor(`document.getElementById('widget').dataset.theme === ${JSON.stringify(theme)}`);
+    assert.equal(await browser.evaluate("!!document.querySelector('.progress-row').getClientRects().length"), false, `${theme}: hidden progress`);
+    if (theme === 'custom') { assert.equal(await browser.evaluate("document.querySelector('.custom-cover').hidden"), true); assert.equal(await browser.evaluate("document.querySelector('.custom-progress').hidden"), true); }
   }
 
   await browser.command('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
@@ -99,6 +108,7 @@ try {
   const deadline = Date.now() + 10000; let exported;
   while (!exported && Date.now() < deadline) { exported = readdirSync(downloads).find(name => name.endsWith('.island-widget.json')); if (!exported) await new Promise(resolve => setTimeout(resolve, 50)); }
   assert.ok(exported, 'Export download missing'); assert.deepEqual(importWidget(readFileSync(join(downloads, exported), 'utf8')), saved);
+  await browser.waitFor("document.getElementById('toast').hidden");
   await screenshot('editor-desktop');
   await browser.command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
   assert.equal(await browser.evaluate('document.body.scrollWidth <= innerWidth + 1'), true, 'Editor overflows mobile viewport');

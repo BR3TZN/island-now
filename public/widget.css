@@ -177,7 +177,7 @@
 
 /* A ruled sheet with a live setlist. Previous titles exist only after playback. */
 .widget[data-theme=note]{display:block;height:calc(var(--width) * .88);min-height:280px;padding:0;border:1px solid #fff9d6;border-radius:5px;color:#2d4d60;overflow:hidden;background:linear-gradient(90deg,transparent 58px,#d5959380 58px,#d5959380 60px,transparent 60px),repeating-linear-gradient(0deg,transparent 0 68px,#9cbfbd61 68px 69px),#f4edd9;box-shadow:0 12px 25px #0005}
-.widget[data-theme=note]::before{content:"";position:absolute;inset:30px auto 25px 19px;width:17px;background:radial-gradient(circle at center,#a6a18b 0,#e0d9bd 45%,#fff8dc 68%,transparent 73%) 0 0/17px 95px repeat-y}
+.widget[data-theme=note]::before{content:"";position:absolute;inset:70px auto 25px 19px;width:17px;background:radial-gradient(circle 8px at 8.5px 8.5px,#b7b19a 0,#e0d9bd 55%,#fff8dc 85%,transparent 100%) 0 0/17px 95px repeat-y}
 .widget[data-theme=note] .song-body{display:contents}
 .widget[data-theme=note] .song-top{position:absolute;inset:29px 32px auto 87px;margin:0;align-items:center}
 .widget[data-theme=note] .play-label{font:650 34px/1 Caveat,"Segoe Print",cursive;color:#8e978c;letter-spacing:1px;text-transform:lowercase}
@@ -229,5 +229,6 @@
 .custom-progress .progress-line{display:block}.custom-progress .line-fill{stroke-width:var(--custom-stroke,4)}.custom-progress .line-trail{stroke-width:var(--custom-stroke,4)}
 .custom-ring svg,.custom-icon svg{display:block;width:100%;height:100%}.custom-ring .line-fill{stroke-linecap:round}.custom-icon{display:grid;place-items:center}
 #widget.no-progress .progress-row{display:none}
+#widget:not([data-progress-shape=straight]) .progress-track{height:16px;min-height:16px;border:0;border-radius:0;background:transparent;overflow:visible;box-shadow:none;color:var(--accent)}
 #widget[data-theme=note] .progress-track{color:color-mix(in srgb,var(--accent) 45%,#294955)}
 #widget[data-theme=note] .progress-fill{background:color-mix(in srgb,var(--accent) 45%,#294955)}

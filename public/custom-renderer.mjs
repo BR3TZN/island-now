@@ -34,9 +34,9 @@ export function createCustomRenderer(host) {
         transform: `rotate(${e.rotation}deg)`, borderRadius: e.type === 'circle' ? '50%' : `${e.radius}px`, border: `${e.borderWidth}px solid ${ink(e.borderColor)}`,
         background: e.gradient ? `linear-gradient(${e.angle}deg,${ink(e.fill)},${ink(e.fillEnd)})` : ink(e.fill), color: ink(e.color), boxShadow: e.shadow ? '0 8px 24px #0006' : 'none',
         fontFamily: FONT_FAMILIES[e.font], fontSize: `${e.fontSize}px`, fontWeight: String(e.weight), fontStyle: e.italic ? 'italic' : 'normal', textAlign: e.align, '--custom-stroke': String(e.strokeWidth) });
-      if (view.text) Object.assign(view.text.style, { whiteSpace: e.wrap ? 'normal' : 'nowrap', overflowWrap: e.wrap ? 'anywhere' : 'normal', textShadow: e.shadow ? '0 2px 8px #0008' : 'none' });
+      if (view.text) Object.assign(view.text.style, { whiteSpace: e.wrap ? 'pre-wrap' : 'nowrap', overflowWrap: e.wrap ? 'anywhere' : 'normal', textShadow: e.shadow ? '0 2px 8px #0008' : 'none' });
       if (view.path) view.path.setAttribute('d', icons[e.icon]);
-      if (view.ring) { view.trail.setAttribute('stroke-width', e.strokeWidth); view.ring.setAttribute('stroke-width', e.strokeWidth); view.ring.setAttribute('stroke-dasharray', String(Math.PI * 88)); }
+      if (view.ring) { const radius = 48 - e.strokeWidth / 2; view.circumference = Math.PI * radius * 2; for (const circle of [view.trail, view.ring]) { circle.setAttribute('r', radius); circle.setAttribute('stroke-width', e.strokeWidth); } view.ring.setAttribute('stroke-dasharray', String(view.circumference)); }
     }
   }
   function picture(view, source, e, transition, duration) {
@@ -70,7 +70,7 @@ export function createCustomRenderer(host) {
       }
       if (v.fallback) { v.fallback.textContent = e.type === 'cover' ? fields.title.slice(0, 1) : ''; picture(v, e.type === 'cover' ? data?.track?.cover || '' : e.image, e, transition, duration); }
       if (v.line) v.line(e.shape, ratio);
-      if (v.ring) v.ring.setAttribute('stroke-dashoffset', String(Math.PI * 88 * (1 - ratio)));
+      if (v.ring) v.ring.setAttribute('stroke-dashoffset', String(v.circumference * (1 - ratio)));
     }
     lastTrack = trackKey;
   }
