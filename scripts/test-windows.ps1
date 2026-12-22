@@ -99,8 +99,20 @@ public static class IslandDesktopSmoke {
     }
 
     Send-SystemCommand $window 0xF030
-    Wait-DesktopCondition 'Fenster konnte nicht maximiert werden' { [IslandDesktopSmoke]::IsZoomed($window) }
-    $maximizedBounds = [IslandDesktopSmoke]::Bounds($window)
+    # Windows sets WS_MAXIMIZE before its resize messages have finished. Do not
+    # capture the old normal rectangle as the expected maximized position.
+    $maximizeProbe = @{ Bounds = ''; Stable = 0 }
+    Wait-DesktopCondition 'Fenster konnte nicht vollstaendig maximiert werden' {
+        $bounds = [IslandDesktopSmoke]::Bounds($window)
+        if (-not [IslandDesktopSmoke]::IsZoomed($window) -or $bounds -eq $normalBounds) {
+            $maximizeProbe.Stable = 0
+            return $false
+        }
+        if ($bounds -eq $maximizeProbe.Bounds) { $maximizeProbe.Stable++ }
+        else { $maximizeProbe.Bounds = $bounds; $maximizeProbe.Stable = 1 }
+        return $maximizeProbe.Stable -ge 3
+    }
+    $maximizedBounds = $maximizeProbe.Bounds
     Write-Output ('Maximierte Fensterposition: ' + $maximizedBounds)
     # A native minimize can bypass the caption button, e.g. from a Windows shortcut.
     if (-not [IslandDesktopSmoke]::ShowWindowAsync($window, 6)) { throw 'Natives Minimieren konnte nicht ausgeloest werden.' }
