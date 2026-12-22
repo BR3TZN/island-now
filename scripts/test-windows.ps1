@@ -36,7 +36,7 @@ function Test-DesktopWindow($startInfo, $nativeProcess, $state) {
 using System;
 using System.Runtime.InteropServices;
 public static class IslandDesktopSmoke {
-    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, UIntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")] private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, UIntPtr wParam, IntPtr lParam, uint flags, uint timeout, out UIntPtr result);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr window);
@@ -46,6 +46,10 @@ public static class IslandDesktopSmoke {
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out WindowRect rect);
     [StructLayout(LayoutKind.Sequential)] private struct WindowRect { public int Left, Top, Right, Bottom; }
     public static bool OnMonitor(IntPtr window) { return MonitorFromWindow(window, 0) != IntPtr.Zero; }
+    public static bool SystemCommand(IntPtr window, uint command) {
+        UIntPtr result;
+        return SendMessageTimeout(window, 0x112, new UIntPtr(command), IntPtr.Zero, 2, 5000, out result) != IntPtr.Zero;
+    }
     public static string Bounds(IntPtr window) {
         WindowRect rect;
         if (!GetWindowRect(window, out rect)) throw new InvalidOperationException("GetWindowRect failed.");
@@ -54,9 +58,13 @@ public static class IslandDesktopSmoke {
 }
 '@
     function Send-SystemCommand([IntPtr]$window, [uint32]$command) {
-        if (-not [IslandDesktopSmoke]::PostMessage($window, 0x112, [UIntPtr]::new($command), [IntPtr]::Zero)) { throw "Fensterbefehl fehlgeschlagen: $command" }
+        if (-not [IslandDesktopSmoke]::SystemCommand($window, $command)) { throw "Fensterbefehl fehlgeschlagen oder nicht innerhalb von 5 Sekunden bestaetigt: $command" }
+    }
+    function Get-DesktopOpenCount {
+        return @(Get-Content (Join-Path $testData 'tray.log') -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_ -match ' Fenster open:' }).Count
     }
     function Open-Desktop {
+        $opensBefore = Get-DesktopOpenCount
         $duplicate = [Diagnostics.Process]::Start($startInfo)
         try { if (-not $duplicate.WaitForExit(5000) -or $duplicate.ExitCode -ne 0) { throw 'Zweiter Start hat das Fenster nicht aktiviert.' } }
         finally { if (-not $duplicate.HasExited) { $duplicate.Kill() }; $duplicate.Dispose() }
@@ -64,7 +72,8 @@ public static class IslandDesktopSmoke {
             $nativeProcess.Refresh()
             $handle = $nativeProcess.MainWindowHandle
             $handle -ne [IntPtr]::Zero -and [IslandDesktopSmoke]::IsWindowVisible($handle) -and
-                -not [IslandDesktopSmoke]::IsIconic($handle) -and [IslandDesktopSmoke]::OnMonitor($handle)
+                -not [IslandDesktopSmoke]::IsIconic($handle) -and [IslandDesktopSmoke]::OnMonitor($handle) -and
+                (Get-DesktopOpenCount) -gt $opensBefore
         }
         return $nativeProcess.MainWindowHandle
     }
@@ -89,41 +98,44 @@ public static class IslandDesktopSmoke {
     if (-not [IslandDesktopSmoke]::MoveWindow($window, 40, 60, 760, 540, $true)) { throw 'Fenster konnte nicht platziert werden.' }
     $normalBounds = [IslandDesktopSmoke]::Bounds($window)
     Write-Output ('Normale Fensterposition: ' + $normalBounds)
-    # SC_MINIMIZE matches the caption button.
-    Send-SystemCommand $window 0xF020
-    Wait-DesktopCondition 'Minimieren hat das Fenster nicht ins Tray ausgeblendet' { -not [IslandDesktopSmoke]::IsWindowVisible($window) }
-    if ($nativeProcess.HasExited -or (Invoke-RestMethod "$origin/api/state" -TimeoutSec 2).app -ne 'Island Now') { throw 'Minimieren hat den Server beendet.' }
-    if ((Open-Desktop) -ne $window) { throw 'Minimieren hat das Fenster geschlossen statt ausgeblendet.' }
-    Wait-DesktopCondition 'Position oder Groesse des normalen Fensters hat sich veraendert' {
-        -not [IslandDesktopSmoke]::IsZoomed($window) -and [IslandDesktopSmoke]::Bounds($window) -eq $normalBounds
-    }
-
-    Send-SystemCommand $window 0xF030
-    # Windows sets WS_MAXIMIZE before its resize messages have finished. Do not
-    # capture the old normal rectangle as the expected maximized position.
-    $maximizeProbe = @{ Bounds = ''; Stable = 0 }
-    Wait-DesktopCondition 'Fenster konnte nicht vollstaendig maximiert werden' {
-        $bounds = [IslandDesktopSmoke]::Bounds($window)
-        if (-not [IslandDesktopSmoke]::IsZoomed($window) -or $bounds -eq $normalBounds) {
-            $maximizeProbe.Stable = 0
-            return $false
+    for ($cycle = 1; $cycle -le 3; $cycle++) {
+        Write-Output ('Fenster-Wiederherstellungszyklus: ' + $cycle)
+        # SC_MINIMIZE matches the caption button.
+        Send-SystemCommand $window 0xF020
+        Wait-DesktopCondition 'Minimieren hat das Fenster nicht ins Tray ausgeblendet' { -not [IslandDesktopSmoke]::IsWindowVisible($window) }
+        if ($nativeProcess.HasExited -or (Invoke-RestMethod "$origin/api/state" -TimeoutSec 2).app -ne 'Island Now') { throw 'Minimieren hat den Server beendet.' }
+        if ((Open-Desktop) -ne $window) { throw 'Minimieren hat das Fenster geschlossen statt ausgeblendet.' }
+        Wait-DesktopCondition 'Position oder Groesse des normalen Fensters hat sich veraendert' {
+            -not [IslandDesktopSmoke]::IsZoomed($window) -and [IslandDesktopSmoke]::Bounds($window) -eq $normalBounds
         }
-        if ($bounds -eq $maximizeProbe.Bounds) { $maximizeProbe.Stable++ }
-        else { $maximizeProbe.Bounds = $bounds; $maximizeProbe.Stable = 1 }
-        return $maximizeProbe.Stable -ge 3
-    }
-    $maximizedBounds = $maximizeProbe.Bounds
-    Write-Output ('Maximierte Fensterposition: ' + $maximizedBounds)
-    # A native minimize can bypass the caption button, e.g. from a Windows shortcut.
-    if (-not [IslandDesktopSmoke]::ShowWindowAsync($window, 6)) { throw 'Natives Minimieren konnte nicht ausgeloest werden.' }
-    Wait-DesktopCondition 'Natives Minimieren hat das Fenster nicht ausgeblendet' { -not [IslandDesktopSmoke]::IsWindowVisible($window) }
-    if ((Open-Desktop) -ne $window) { throw 'Natives Minimieren hat das Fenster geschlossen.' }
-    Wait-DesktopCondition 'Maximiertes Fenster wurde nicht an derselben Position wiederhergestellt' {
-        [IslandDesktopSmoke]::IsZoomed($window) -and [IslandDesktopSmoke]::Bounds($window) -eq $maximizedBounds
-    }
-    Send-SystemCommand $window 0xF120
-    Wait-DesktopCondition 'Maximieren hat die vorherige normale Fenstergroesse veraendert' {
-        -not [IslandDesktopSmoke]::IsZoomed($window) -and [IslandDesktopSmoke]::Bounds($window) -eq $normalBounds
+
+        Send-SystemCommand $window 0xF030
+        # Windows sets WS_MAXIMIZE before its resize messages have finished. Do not
+        # capture the old normal rectangle as the expected maximized position.
+        $maximizeProbe = @{ Bounds = ''; Stable = 0 }
+        Wait-DesktopCondition 'Fenster konnte nicht vollstaendig maximiert werden' {
+            $bounds = [IslandDesktopSmoke]::Bounds($window)
+            if (-not [IslandDesktopSmoke]::IsZoomed($window) -or $bounds -eq $normalBounds) {
+                $maximizeProbe.Stable = 0
+                return $false
+            }
+            if ($bounds -eq $maximizeProbe.Bounds) { $maximizeProbe.Stable++ }
+            else { $maximizeProbe.Bounds = $bounds; $maximizeProbe.Stable = 1 }
+            return $maximizeProbe.Stable -ge 3
+        }
+        $maximizedBounds = $maximizeProbe.Bounds
+        Write-Output ('Maximierte Fensterposition: ' + $maximizedBounds)
+        # A native minimize can bypass the caption button, e.g. from a Windows shortcut.
+        if (-not [IslandDesktopSmoke]::ShowWindowAsync($window, 6)) { throw 'Natives Minimieren konnte nicht ausgeloest werden.' }
+        Wait-DesktopCondition 'Natives Minimieren hat das Fenster nicht ausgeblendet' { -not [IslandDesktopSmoke]::IsWindowVisible($window) }
+        if ((Open-Desktop) -ne $window) { throw 'Natives Minimieren hat das Fenster geschlossen.' }
+        Wait-DesktopCondition 'Maximiertes Fenster wurde nicht an derselben Position wiederhergestellt' {
+            [IslandDesktopSmoke]::IsZoomed($window) -and [IslandDesktopSmoke]::Bounds($window) -eq $maximizedBounds
+        }
+        Send-SystemCommand $window 0xF120
+        Wait-DesktopCondition 'Maximieren hat die vorherige normale Fenstergroesse veraendert' {
+            -not [IslandDesktopSmoke]::IsZoomed($window) -and [IslandDesktopSmoke]::Bounds($window) -eq $normalBounds
+        }
     }
 
     # Simulate the old rectangle lying outside every available monitor.
