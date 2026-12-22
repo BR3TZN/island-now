@@ -2,6 +2,7 @@
 
 ## 1.6.0
 
+- Fensterzustand und normale Fenstergröße werden beim Wiederöffnen aus dem Tray über Windows Forms wiederhergestellt. Eine nachlaufende Tray-Aktivierung setzt ein bereits sichtbares maximiertes Fenster nicht zurück. Der Fenstertest protokolliert die tatsächlich verwendeten Positionen.
 - Neuer **Widget-Editor** mit frei platzierbaren Elementen: Albumcover, dynamischer Text, Fortschrittslinie, Fortschrittsring, Rechteck, Kreis, HTTPS-Bild und Symbol. Elemente ziehen, skalieren, drehen, ausrichten, duplizieren, sperren, ein-/ausblenden und in der Ebenenreihenfolge verschieben. Arbeitsflächengröße, Raster, Einrasten und Zoom sind einstellbar. Rückgängig/Wiederholen und Tastenkürzel erleichtern das Bearbeiten.
 - Texte können Songtitel, Künstler, Album, verstrichene Zeit, Dauer, Restzeit, Musikquelle, Wiedergabestatus und den Namen eines durch Island Now zugeordneten Songwunsches anzeigen. Schrift, Größe, Stärke, Zeilenumbruch, Ausrichtung, Farben, Farbverläufe, Rahmen, Eckenradius, Deckkraft und Schatten lassen sich bearbeiten. Änderungen werden pro Profil automatisch gespeichert und über die bestehende OBS-URL angezeigt.
 - Eigene Widgets als `.island-widget.json` exportieren und importieren. Die Datei enthält ausschließlich den Entwurf und seine Bildadressen. Anmeldung und persönliche Zugangsschlüssel werden nicht exportiert.
