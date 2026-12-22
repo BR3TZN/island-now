@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { THEME_IDS } from '../public/themes.mjs';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -246,7 +247,8 @@ test('Static assets resolve; no external JS and no broken DOM references in cont
   const js = await (await f.call('/app.js')).text();
   const requestsJs = await (await f.call('/song-requests.js')).text();
   const youtubeJs = await (await f.call('/youtube.js')).text();
-  for (const m of (js + requestsJs + youtubeJs).matchAll(/\$\('([^']+)'\)/g)) assert.ok(ids.has(m[1]), `Missing element ${m[1]}`);
+  const editorJs = await (await f.call('/widget-editor.js')).text();
+  for (const m of (js + requestsJs + youtubeJs + editorJs).matchAll(/\$\('([^']+)'\)/g)) assert.ok(ids.has(m[1]), `Missing element ${m[1]}`);
   for (const path of ['/app.js', '/song-requests.js', '/youtube.js', '/styles.css', '/widget.js', '/widget-state.mjs', '/widget-polling.mjs', '/overlay/worker.js', '/retro-player.mjs', '/themes.mjs', '/cover-colors.mjs', '/widget.css', '/overlay.html', '/demo-cover.svg', '/quest-parchment.svg', '/favicon.svg', '/help.html', '/auth/complete']) assert.equal((await f.call(path)).status, 200, path);
   const worker = await (await f.call('/overlay/worker.js')).text();
   assert.ok(worker.includes(`island-overlay-shell-${f.state.version}`)); assert.equal(worker.includes('__ISLAND_VERSION__'), false);
@@ -256,21 +258,21 @@ test('Static assets resolve; no external JS and no broken DOM references in cont
   const overlayIds = new Set([...overlay.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
   const widget = await (await f.call('/widget.js')).text();
   for (const m of widget.matchAll(/\$\('([^']+)'\)/g)) assert.ok(overlayIds.has(m[1]), `Missing widget element ${m[1]}`);
-  assert.equal(/\.innerHTML\s*=/.test(js + requestsJs + youtubeJs + widget), false);
+  assert.equal(/\.innerHTML\s*=/.test(js + requestsJs + youtubeJs + editorJs + widget), false);
 });
 
-test('All seven themes, cover colors and animation settings survive persistence', async t => {
+test('All widget themes, cover colors and animation settings survive persistence', async t => {
   const f = await fixture(t, async () => response(null, 204));
-  for (const theme of ['island', 'studio', 'compact', 'cyberpunk', 'forza', 'linamp', 'warcraft']) {
+  for (const theme of THEME_IDS) {
     const result = await (await f.call(`/api/profiles/${f.profile.id}`, 'PATCH', { settings: { theme, accentMode: 'cover', motion: 'top', motionDuration: 950, trackTransition: 'slide' } })).json();
     assert.equal(result.settings.theme, theme); assert.equal(result.settings.accentMode, 'cover');
     const restored = createStore(f.directory).state.profiles[0].settings;
     assert.equal(restored.theme, theme); assert.equal(restored.motion, 'top'); assert.equal(restored.motionDuration, 950); assert.equal(restored.trackTransition, 'slide');
   }
   const safe = settingsFrom({ theme: 'unknown', motion: 'url(evil)', motionDuration: 999999, trackTransition: 'bad', accentMode: 'bad' }, f.profile.settings);
-  assert.equal(safe.theme, 'warcraft'); assert.equal(safe.motion, 'top'); assert.equal(safe.trackTransition, 'slide'); assert.equal(safe.accentMode, 'cover'); assert.equal(safe.motionDuration, 1500);
+  assert.equal(safe.theme, 'custom'); assert.equal(safe.motion, 'top'); assert.equal(safe.trackTransition, 'slide'); assert.equal(safe.accentMode, 'cover'); assert.equal(safe.motionDuration, 1500);
   const overlay = await (await f.call(`/api/overlay/${f.profile.overlayKey}`)).json();
-  assert.equal(overlay.settings.theme, 'warcraft');
+  assert.equal(overlay.settings.theme, 'custom');
 });
 
 test('Cover colors favor dominant colored areas, keep contrast and provide fallback', () => {

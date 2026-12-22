@@ -1,18 +1,20 @@
-import { THEME_ACCENTS } from './themes.mjs';
+import { THEME_ACCENTS, themeFrameSize } from './themes.mjs';
 import { dominantAccent } from './cover-colors.mjs';
 import { bindSongRequests } from './song-requests.js';
 import { bindYouTube } from './youtube.js';
+import { bindWidgetEditor } from './widget-editor.js';
 const $ = id => document.getElementById(id);
 let app, activeId, settings, csrf, saveTimer, toastTimer, revision = 0, saveQueue = Promise.resolve();
 let previewMode = 'demo', lastLive = null, demoIndex = 0, demoStarted = Date.now(), testingUntil = 0, previewReady = false;
 let clientIdTimer;
 let updateState, updateTimer, updateWasStarted = false;
 let appearance = 'neutral', appearanceCover, appearanceRevision = 0;
-let requestsPanel, youtubePanel;
+let requestsPanel, youtubePanel, widgetEditor, editorPreviewReady = false;
 const pageAccents = new Map(), neutralAccent = '#c5b6ff';
 const nativeWindow = new URLSearchParams(location.search).get('desktop') === '1';
 const spotifyLogins = new Map();
 const workspaceRoutes = {
+  '#editor': ['editor', 'Widget-Editor'],
   '#studio': ['widget', 'Widget'], '#connection': ['connection', 'Verbindungen'],
   '#connection-youtube': ['connection', 'Verbindungen'],
   '#song-requests': ['requests', 'Song Requests', 'setup'],
@@ -55,6 +57,7 @@ function renderWorkspaceRoute(scroll = false) {
   for (const panel of document.querySelectorAll('[data-connection-panel]')) panel.hidden = panel.dataset.connectionPanel !== connectionTab;
   for (const tab of document.querySelectorAll('[data-connection-tab]')) { const selected = tab.dataset.connectionTab === connectionTab; tab.setAttribute('aria-selected', selected); tab.tabIndex = selected ? 0 : -1; }
   if (view === 'widget') fitPreview();
+  if (view === 'editor') widgetEditor?.refresh();
   if (scroll) window.scrollTo({ top: 0, behavior: 'instant' });
 }
 function navigate(hash) {
@@ -127,6 +130,9 @@ function renderSourceBadge() {
   $('nav-dot').classList.toggle('connected', !!connected);
 }
 function renderSettings() {
+  $('progress-shape').value = settings.progressShape || 'straight';
+  $('progress-shape').disabled = settings.theme === 'custom';
+  $('progress-shape-hint').textContent = settings.theme === 'custom' ? 'Im Editor die Linienform für jedes Fortschrittselement einzeln wählen.' : 'Form der Fortschrittslinie.';
   $('playback-source').value = settings.source || 'spotify';
   $('source-hint').textContent = settings.source === 'auto' ? 'Spotify hat Vorrang, solange dort Musik läuft. Sonst übernimmt YouTube.' : settings.source === 'youtube' ? 'YouTube oder YouTube Music über die verknüpfte Browsererweiterung.' : 'Aktueller Titel des verbundenen Spotify-Kontos.';
   document.querySelectorAll('button[data-theme]').forEach(el => { const on = el.dataset.theme === settings.theme; el.classList.toggle('selected', on); el.setAttribute('aria-pressed', on); });
@@ -140,6 +146,8 @@ function renderSettings() {
   $('motion-duration').value = settings.motionDuration || 650; $('motion-duration-value').textContent = `${((settings.motionDuration || 650) / 1000).toLocaleString('de-AT')} s`;
   $('theme-hint').hidden = settings.theme !== 'linamp';
   $('width').value = settings.width; $('width-value').textContent = `${settings.width} px`;
+  $('width').disabled = settings.theme === 'custom';
+  if (settings.theme === 'custom') $('width-value').textContent = `${settings.customWidget?.width || 800} px · Editor`;
   $('display-seconds').value = Math.min(60, settings.displaySeconds); $('seconds-value').textContent = `${settings.displaySeconds} s`;
   $('duration-control').hidden = settings.mode === 'always';
   $('mode-hint').textContent = settings.mode === 'change' ? 'Erscheint bei einem neuen Titel und blendet sich danach wieder aus.' : 'Bleibt während der Wiedergabe sichtbar. Titelwechsel werden automatisch übernommen.';
@@ -151,12 +159,14 @@ function selectProfile(id) {
   refreshProfileList(); renderConnection(); renderSettings(); renderPreviewMode();
   requestsPanel.select(id);
   youtubePanel.select(id);
+  widgetEditor.select(p.settings.customWidget);
   $('playback-status').textContent = p.connected ? 'Spotify-Verbindung wird geprüft …' : 'Noch kein Spotify-Konto verbunden.';
   $('playback-status').classList.remove('error'); pollPlayback();
 }
 function queueSave() {
   clearTimeout(saveTimer); revision++;
   $('save-status').textContent = 'Wird gespeichert …'; $('save-status').className = 'save-status pending';
+  $('editor-save-status').textContent = 'Wird gespeichert …';
   saveTimer = setTimeout(saveSettings, 250);
 }
 function saveSettings() {
@@ -166,9 +176,10 @@ function saveSettings() {
     try {
       await api(`/api/profiles/${id}`, 'PATCH', { settings: value });
       const p = app.profiles.find(p => p.id === id); if (p) p.settings = value;
-      if (id === activeId && rev === revision) { $('save-status').textContent = 'Gespeichert'; $('save-status').className = 'save-status'; }
+      if (id === activeId && rev === revision) { $('save-status').textContent = 'Gespeichert'; $('save-status').className = 'save-status'; $('editor-save-status').textContent = 'Gespeichert'; }
     } catch (e) {
       if (id === activeId) { $('save-status').textContent = 'Nicht gespeichert'; $('save-status').className = 'save-status failed'; message(e.message, true); }
+      if (id === activeId) $('editor-save-status').textContent = 'Nicht gespeichert';
       throw e;
     }
   });
@@ -179,6 +190,7 @@ function changeSetting(key, value) { settings[key] = value; testingUntil = 0; re
 function selectTheme(theme) {
   if (settings.accent === THEME_ACCENTS[settings.theme]) settings.accent = THEME_ACCENTS[theme];
   changeSetting('theme', theme);
+  if (theme === 'custom') navigate('#editor');
 }
 function concealClientId() {
   clearTimeout(clientIdTimer); $('client-id').type = 'password';
@@ -186,31 +198,34 @@ function concealClientId() {
 }
 function fitPreview() {
   if (!settings || $('preview-stage').clientWidth <= 24) return;
-  const w = settings.width + 56, height = settings.theme === 'forza' ? 380 : settings.theme === 'linamp' ? Math.ceil(settings.width * 116 / 275) + 60 : settings.theme === 'compact' ? 175 : 210;
+  const { width: w, height, obsWidth, obsHeight } = themeFrameSize(settings);
   $('preview-stage').dataset.theme = settings.theme;
   $('preview').width = w; $('preview').height = height;
-  const scale = Math.min(1, ($('preview-stage').clientWidth - 24) / w);
+  const scale = Math.min(1, ($('preview-stage').clientWidth - 24) / w, ($('preview-stage').clientHeight - 55) / height);
   $('frame-wrap').style.width = `${w}px`; $('frame-wrap').style.height = `${height}px`;
   $('frame-wrap').style.transform = `translate(-50%,-50%) scale(${scale})`;
+  $('obs-width').textContent = obsWidth; $('obs-height').textContent = obsHeight; $('obs-size-label').textContent = `${obsWidth} × ${obsHeight} px`;
 }
 function renderPreviewMode() {
   $('demo-mode').classList.toggle('selected', previewMode === 'demo'); $('demo-mode').setAttribute('aria-pressed', previewMode === 'demo');
   $('live-mode').classList.toggle('selected', previewMode === 'live'); $('live-mode').setAttribute('aria-pressed', previewMode === 'live');
   $('demo-badge').textContent = previewMode === 'demo' ? 'DEMO' : 'LIVE'; $('demo-next').hidden = previewMode !== 'demo';
   $('stage-caption').textContent = previewMode === 'demo' ? 'Beispieltitel · keine Verbindung nötig' : 'Aktueller Titel der gewählten Quelle';
+  widgetEditor?.setPreviewMode(previewMode);
   pushPreview();
 }
 function pushPreview() {
   syncAppearance();
-  if (!settings || !previewReady) return;
+  if (!settings) return;
   let payload;
   if (previewMode === 'demo') { const t = demos[demoIndex]; payload = { status: 'playing', receivedAt: Date.now(), track: { ...t, album: 'Island Demo', cover: `${location.origin}/demo-cover.svg`, url: 'https://open.spotify.com', progress: (45000 + Date.now() - demoStarted) % t.duration, isPlaying: true } }; }
   else payload = lastLive || { status: 'disconnected', track: null };
   // Keep the design preview visible; the test button uses the actual visibility settings.
-  payload = { ...payload, settings: { ...settings, ...(Date.now() < testingUntil ? {} : { mode: 'always' }) }, reveal: `preview-${testingUntil}` };
+  payload = { ...payload, previewContext: `${activeId}:${previewMode}`, settings: { ...settings, ...(Date.now() < testingUntil ? {} : { mode: 'always' }) }, reveal: `preview-${testingUntil}` };
   $('stage-empty').hidden = previewMode === 'demo' || !!payload.track;
   if (previewMode === 'live' && !payload.track) $('stage-empty').textContent = payload.status === 'error' ? payload.message : settings.source === 'youtube' ? 'YouTube-Erweiterung verknüpfen und einen Titel im Browser starten.' : settings.source === 'auto' ? 'Einen Titel in Spotify oder YouTube starten.' : active().connected ? 'In Spotify einen Titel starten. Das Widget erscheint automatisch.' : 'Spotify verbinden und einen Titel abspielen.';
-  $('preview').contentWindow.postMessage({ type: 'island-preview', payload }, location.origin);
+  if (previewReady) $('preview').contentWindow.postMessage({ type: 'island-preview', payload }, location.origin);
+  if (editorPreviewReady && widgetEditor) $('editor-preview').contentWindow.postMessage({ type: 'island-preview', payload: { ...payload, settings: { ...settings, theme: 'custom', customWidget: widgetEditor.getLayout(), mode: 'always' } } }, location.origin);
 }
 let playbackPending = false;
 async function pollPlayback() {
@@ -310,6 +325,10 @@ function bind() {
     await startSpotifyConnection(id, 'song-requests');
   } });
   youtubePanel = bindYouTube({ api, onState: (id, state) => { const p = app.profiles.find(p => p.id === id); if (p) p.youtube = state; if (id === activeId) renderSourceBadge(); } });
+  widgetEditor = bindWidgetEditor({ onChange: layout => { settings.customWidget = layout; settings.theme = 'custom'; renderSettings(); queueSave(); }, onNotice: toast,
+    onSave: async () => { settings.customWidget = structuredClone(widgetEditor.getLayout()); settings.theme = 'custom'; renderSettings(); queueSave(); try { await flushSave(); toast('Widget gespeichert. Die bestehende OBS-URL zeigt dein eigenes Widget.'); } catch (error) { message(error.message, true); } },
+    onPreviewMode: mode => { previewMode = mode; renderPreviewMode(); if (mode === 'live') pollPlayback(); },
+    onNextDemo: () => { demoIndex = (demoIndex + 1) % demos.length; demoStarted = Date.now(); pushPreview(); } });
   $('playback-source').onchange = async event => {
     changeSetting('source', event.target.value); lastLive = null; previewMode = 'live'; renderSourceBadge(); renderPreviewMode();
     try { await flushSave(); pollPlayback(); } catch {}
@@ -360,6 +379,7 @@ function bind() {
   $('cover-accent').onchange = e => changeSetting('accentMode', e.target.checked ? 'cover' : 'manual');
   $('motion').onchange = e => changeSetting('motion', e.target.value);
   $('track-transition').onchange = e => changeSetting('trackTransition', e.target.value);
+  $('progress-shape').onchange = e => changeSetting('progressShape', e.target.value);
   $('motion-duration').oninput = e => changeSetting('motionDuration', Number(e.target.value));
   document.querySelectorAll('[data-bg]').forEach(el => el.onclick = () => { $('preview-stage').dataset.background = el.dataset.bg; document.querySelectorAll('[data-bg]').forEach(b => b.classList.toggle('selected', b === el)); });
   $('demo-mode').onclick = () => { previewMode = 'demo'; testingUntil = 0; renderPreviewMode(); };
@@ -398,13 +418,16 @@ function bind() {
   new ResizeObserver(fitPreview).observe($('preview-stage'));
 }
 window.addEventListener('message', e => {
-  if (e.origin !== location.origin || e.source !== $('preview').contentWindow) return;
+  if (e.origin !== location.origin) return;
+  if (e.source === $('editor-preview').contentWindow) { if (e.data?.type === 'island-ready') { editorPreviewReady = true; pushPreview(); } return; }
+  if (e.source !== $('preview').contentWindow) return;
   if (e.data?.type === 'island-ready') { previewReady = true; pushPreview(); }
   if (e.data?.type === 'island-accent' && settings?.accentMode === 'cover' && /^#[0-9a-f]{6}$/i.test(e.data.color || '')) {
     $('accent-source').textContent = `${e.data.source === 'cover' ? 'Cover' : 'Fallback'}: ${e.data.color.toUpperCase()}`;
   }
 });
 $('preview').addEventListener('load', () => { previewReady = true; pushPreview(); });
+$('editor-preview').addEventListener('load', () => { editorPreviewReady = true; pushPreview(); });
 try {
   app = await api('/api/state'); csrf = app.csrf;
   let remembered; try { remembered = localStorage.getItem('island-profile'); } catch {}

@@ -20,7 +20,7 @@ jobs:
           node-version: '22'
           package-manager-cache: false
       - name: Tests
-        run: node --test
+        run: node --test --test-concurrency=1
       - name: Versionsnummer pruefen
         shell: pwsh
         run: |

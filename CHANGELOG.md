@@ -1,5 +1,15 @@
 # Änderungen
 
+## 1.6.0
+
+- Neuer **Widget-Editor** mit frei platzierbaren Elementen: Albumcover, dynamischer Text, Fortschrittslinie, Fortschrittsring, Rechteck, Kreis, HTTPS-Bild und Symbol. Elemente ziehen, skalieren, drehen, ausrichten, duplizieren, sperren, ein-/ausblenden und in der Ebenenreihenfolge verschieben. Arbeitsflächengröße, Raster, Einrasten und Zoom sind einstellbar. Rückgängig/Wiederholen und Tastenkürzel erleichtern das Bearbeiten.
+- Texte können Songtitel, Künstler, Album, verstrichene Zeit, Dauer, Restzeit, Musikquelle, Wiedergabestatus und den Namen eines durch Island Now zugeordneten Songwunsches anzeigen. Schrift, Größe, Stärke, Zeilenumbruch, Ausrichtung, Farben, Farbverläufe, Rahmen, Eckenradius, Deckkraft und Schatten lassen sich bearbeiten. Änderungen werden pro Profil automatisch gespeichert und über die bestehende OBS-URL angezeigt.
+- Eigene Widgets als `.island-widget.json` exportieren und importieren. Die Datei enthält ausschließlich den Entwurf und seine Bildadressen. Anmeldung und persönliche Zugangsschlüssel werden nicht exportiert.
+- Fünf neue fertige Designs und entsprechende Editor-Vorlagen: **Horizontale Bar**, **Dynamic Island**, **Notizzettel**, **Adaptive Karten** und **Fenster**. Das Notizblatt zeigt zusätzlich die letzten in der laufenden Browserquelle beobachteten Titel durchgestrichen. Es verwendet die lokal mitgelieferte, offen lizenzierte Schrift Caveat.
+- Fortschrittslinien wahlweise **Gerade**, **Welle**, **Zickzack**, **Punkte** oder **Stufen**. Gilt auch für den Retro-Player; im Editor ist die Form pro Fortschrittselement einstellbar. Die Linien zeigen den Songfortschritt.
+- Die Oberfläche zeigt die benötigte OBS-Größe passend zum Design beziehungsweise zur eigenen Arbeitsfläche. Für das größere Notizblatt und eigene Widgets die angezeigte Breite und Höhe in OBS übernehmen.
+- Neue Browserprüfung für sämtliche Designs in drei Breiten, Ziehen und Größenänderung, Ebenensperren, dynamische Felder, Rückgängig/Wiederholen, Dateiexport, mobile Darstellung und Wiederherstellung im OBS-Widget nach App-Neustart.
+
 ## 1.5.0
 
 - Quellenwahl unter **Widget → Musikquelle**: Spotify, YouTube / YouTube Music oder Automatisch. Automatisch bevorzugt Spotify während der Wiedergabe und übernimmt sonst einen laufenden YouTube-Titel. Gestaltung, Bewegungen, Cover-Akzente und OBS-URL bleiben gemeinsam nutzbar.
