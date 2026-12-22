@@ -37,13 +37,13 @@ try {
   await browser.command('Page.addScriptToEvaluateOnNewDocument', { source: "window.addEventListener('message', event => { if (event.origin === location.origin && event.data?.type === 'island-ready') document.documentElement.dataset.testReady = 'true'; });" });
   await browser.command('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
   await browser.navigate(origin + '/overlay.html?preview=1');
-  await browser.waitFor("document.documentElement.dataset.testReady === 'true'");
+  await browser.waitFor("document.documentElement?.dataset.testReady === 'true'");
   const track = { id: 'visual-song', title: 'Nightcall', artist: 'Kavinsky', album: 'Nightcall', cover: origin + '/demo-cover.svg', url: 'https://open.spotify.com/track/test', duration: 243000, progress: 114000, isPlaying: false };
   for (const theme of THEME_IDS) {
     for (const width of [320, 600, 720]) {
       const settings = { theme, width, accent: THEME_ACCENTS[theme], accentMode: 'manual', mode: 'always', hidePaused: false, showCover: true, showProgress: true, showTime: true, motion: 'none', trackTransition: 'none', progressShape: 'wave', ...(theme === 'custom' ? { customWidget: widgetPreset('bar') } : {}) };
       await browser.evaluate(`window.postMessage({ type: 'island-preview', payload: ${JSON.stringify({ status: 'paused', receivedAt: Date.now(), track, settings })} }, location.origin)`);
-      await browser.waitFor(`document.getElementById('widget').dataset.theme === ${JSON.stringify(theme)} && !document.getElementById('widget').classList.contains('hidden')`);
+      await browser.waitFor(`document.getElementById('widget')?.dataset.theme === ${JSON.stringify(theme)} && !document.getElementById('widget').classList.contains('hidden')`);
       await browser.evaluate('document.fonts.ready');
       const rect = await browser.evaluate(`(() => { const w = document.getElementById('widget'), r = w.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, transparent: getComputedStyle(document.body).backgroundColor, title: document.getElementById('song-title').textContent }; })()`);
       assert.equal(rect.width, theme === 'custom' ? 800 : width, `${theme}: width`); assert.ok(rect.height > 50 && rect.height < 750, `${theme}: height ${rect.height}`); assert.equal(rect.transparent, 'rgba(0, 0, 0, 0)');
@@ -67,7 +67,7 @@ try {
   for (const theme of THEME_IDS) {
     const settings = { theme, width: 600, mode: 'always', hidePaused: false, showCover: false, showProgress: false, showTime: false, motion: 'none', trackTransition: 'none' };
     await browser.evaluate(`window.postMessage({ type: 'island-preview', payload: ${JSON.stringify({ status: 'paused', receivedAt: Date.now(), track, settings })} }, location.origin)`);
-    await browser.waitFor(`document.getElementById('widget').dataset.theme === ${JSON.stringify(theme)}`);
+    await browser.waitFor(`document.getElementById('widget')?.dataset.theme === ${JSON.stringify(theme)}`);
     assert.equal(await browser.evaluate("!!document.querySelector('.progress-row').getClientRects().length"), false, `${theme}: hidden progress`);
     if (theme === 'custom') { assert.equal(await browser.evaluate("document.querySelector('.custom-cover').hidden"), true); assert.equal(await browser.evaluate("document.querySelector('.custom-progress').hidden"), true); }
   }
@@ -76,14 +76,14 @@ try {
   await browser.navigate(origin + '/#editor');
   await browser.waitFor("document.querySelectorAll('#editor-layers .editor-layer').length === 7");
   await click('#editor-demo');
-  await browser.waitFor("document.getElementById('editor-preview').contentDocument.querySelector('.custom-text')?.textContent === 'Night Drive'");
+  await browser.waitFor("document.getElementById('editor-preview')?.contentDocument?.querySelector('.custom-text')?.textContent === 'Night Drive'");
   await click('[data-editor-add=progress]'); await value('#editor-inspector [data-property=shape]', 'wave', 'change');
   await browser.waitFor("fetch('/api/state').then(r=>r.json()).then(s=>s.profiles[0].settings.customWidget?.elements.at(-1).shape === 'wave')");
   await click('[aria-label="Ebene auswählen: Songtitel"]');
   await value('#editor-inspector [data-property=text]', '{title} — {artist}');
   await value('#editor-inspector [data-property=font]', 'hand', 'change'); await value('#editor-inspector [data-property=weight]', '750', 'change');
   await value('#editor-inspector [data-property=x]', '180');
-  await browser.waitFor("document.getElementById('editor-preview').contentDocument.querySelector('[data-element-id=preset_2]').textContent === 'Night Drive — Island Demo'");
+  await browser.waitFor("document.getElementById('editor-preview')?.contentDocument?.querySelector('[data-element-id=preset_2]').textContent === 'Night Drive — Island Demo'");
   const scale = await browser.evaluate("document.getElementById('editor-surface').getBoundingClientRect().width / 800");
   await drag('.editor-hitbox.selected', 20 * scale, 10 * scale);
   assert.equal(await browser.evaluate("Number(document.querySelector('#editor-inspector [data-property=x]').value)"), 200);
@@ -118,7 +118,7 @@ try {
   const url = `${origin}/overlay/${profile.overlayKey}`;
   await browser.command('Emulation.setDeviceMetricsOverride', { width: 900, height: 900, deviceScaleFactor: 1, mobile: false });
   await browser.navigate(url);
-  await browser.waitFor("document.getElementById('widget').dataset.theme === 'custom'");
+  await browser.waitFor("document.getElementById('widget')?.dataset.theme === 'custom'");
   await browser.waitFor("document.querySelector('[data-element-id=preset_2]')?.textContent === 'Midnight City — M83'");
   assert.equal(await browser.evaluate('getComputedStyle(document.body).padding'), '0px');
   assert.equal(await browser.evaluate("document.getElementById('widget').getBoundingClientRect().width"), saved.width);
