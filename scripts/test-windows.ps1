@@ -88,6 +88,7 @@ public static class IslandDesktopSmoke {
     }
     if (-not [IslandDesktopSmoke]::MoveWindow($window, 40, 60, 760, 540, $true)) { throw 'Fenster konnte nicht platziert werden.' }
     $normalBounds = [IslandDesktopSmoke]::Bounds($window)
+    Write-Output ('Normale Fensterposition: ' + $normalBounds)
     # SC_MINIMIZE matches the caption button.
     Send-SystemCommand $window 0xF020
     Wait-DesktopCondition 'Minimieren hat das Fenster nicht ins Tray ausgeblendet' { -not [IslandDesktopSmoke]::IsWindowVisible($window) }
@@ -100,6 +101,7 @@ public static class IslandDesktopSmoke {
     Send-SystemCommand $window 0xF030
     Wait-DesktopCondition 'Fenster konnte nicht maximiert werden' { [IslandDesktopSmoke]::IsZoomed($window) }
     $maximizedBounds = [IslandDesktopSmoke]::Bounds($window)
+    Write-Output ('Maximierte Fensterposition: ' + $maximizedBounds)
     # A native minimize can bypass the caption button, e.g. from a Windows shortcut.
     if (-not [IslandDesktopSmoke]::ShowWindowAsync($window, 6)) { throw 'Natives Minimieren konnte nicht ausgeloest werden.' }
     Wait-DesktopCondition 'Natives Minimieren hat das Fenster nicht ausgeblendet' { -not [IslandDesktopSmoke]::IsWindowVisible($window) }
@@ -137,6 +139,7 @@ try {
     $startInfo = New-Object System.Diagnostics.ProcessStartInfo
     $startInfo.FileName = Join-Path $projectRoot 'Island-Now.exe'
     $startInfo.Arguments = '--quiet'; $startInfo.WorkingDirectory = $projectRoot; $startInfo.UseShellExecute = $false
+    $startInfo.EnvironmentVariables['ISLAND_WINDOW_TRACE'] = '1'
     if ($PortableNode) {
         if (-not (Test-Path (Join-Path $projectRoot 'runtime\node.exe'))) { throw 'Private Node-Laufzeit fehlt.' }
         $startInfo.EnvironmentVariables['PATH'] = Join-Path $env:WINDIR 'System32'

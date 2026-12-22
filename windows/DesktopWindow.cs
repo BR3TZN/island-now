@@ -8,8 +8,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 internal sealed class DesktopWindow : Form {
-    private const int WmSysCommand = 0x0112, ScMinimize = 0xf020;
-    private const int SwNormal = 1, SwMaximized = 3, SwRestore = 9;
+    private const int WmSysCommand = 0x0112, ScMinimize = 0xf020, ScMaximize = 0xf030, ScRestore = 0xf120;
     private static bool loaderConfigured;
     private readonly Uri origin;
     private readonly string sdkFolder, webData;
@@ -19,7 +18,8 @@ internal sealed class DesktopWindow : Form {
     private readonly Label loading;
     private WebView2 view;
     private FormWindowState restoreState = FormWindowState.Normal;
-    private WindowPlacement? trayPlacement;
+    private Rectangle normalBounds = Rectangle.Empty;
+    private readonly bool traceWindow = Environment.GetEnvironmentVariable("ISLAND_WINDOW_TRACE") == "1";
     private bool restoring, shuttingDown, loaded, showingFallback;
     private string targetFragment = "";
 
@@ -35,30 +35,12 @@ internal sealed class DesktopWindow : Form {
 
     internal void Open(string fragment, bool reload = false) {
         if (fragment != null) targetFragment = fragment;
-        restoring = true;
-        try {
-            if (!Visible) Show();
-            if (trayPlacement.HasValue) {
-                // Keep the original monitor, size and maximized state in Windows' workspace coordinates.
-                var placement = trayPlacement.Value;
-                trayPlacement = null;
-                SetWindowPlacement(Handle, ref placement);
-            }
-            // A hidden Form can report Normal even while Windows still treats it as minimized.
-            if (IsIconic(Handle)) ShowWindow(Handle, SwRestore);
-            if (MonitorFromWindow(Handle, 0) == IntPtr.Zero) {
-                var area = Screen.FromHandle(Handle).WorkingArea;
-                var size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
-                var state = WindowState;
-                WindowState = FormWindowState.Normal;
-                Bounds = new Rectangle(area.Left + (area.Width - size.Width) / 2,
-                    area.Top + (area.Height - size.Height) / 2, size.Width, size.Height);
-                if (state == FormWindowState.Maximized) WindowState = state;
-            }
-            if (WindowState != FormWindowState.Minimized) restoreState = WindowState;
-        } finally { restoring = false; }
+        // Do not reapply a saved Normal state to an already visible window. A late
+        // tray activation must not undo the user's immediately following maximize.
+        if (!Visible || IsIconic(Handle)) SetWindowMode(restoreState, true);
         BringToFront();
         Activate();
+        RememberNormalBounds(); TraceWindow("open");
         if (loaded && fragment != null) view.CoreWebView2.Navigate(Address(targetFragment));
         else if (loaded && reload) view.CoreWebView2.Reload();
     }
@@ -132,12 +114,44 @@ internal sealed class DesktopWindow : Form {
     }
 
     private void HideToTray() {
-        var placement = new WindowPlacement { Length = Marshal.SizeOf(typeof(WindowPlacement)) };
-        if (GetWindowPlacement(Handle, ref placement)) {
-            placement.ShowCommand = restoreState == FormWindowState.Maximized ? SwMaximized : SwNormal;
-            trayPlacement = placement;
-        }
-        Hide();
+        RememberNormalBounds(); TraceWindow("hide"); Hide();
+    }
+
+    private void RememberNormalBounds() {
+        if (restoring || !IsHandleCreated || !Visible || IsIconic(Handle)) return;
+        if (IsZoomed(Handle)) { restoreState = FormWindowState.Maximized; return; }
+        restoreState = FormWindowState.Normal;
+        WindowRect rect;
+        if (GetWindowRect(Handle, out rect) && rect.Right > rect.Left && rect.Bottom > rect.Top)
+            normalBounds = Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
+    }
+
+    private Rectangle VisibleBounds(Rectangle saved) {
+        foreach (var screen in Screen.AllScreens) if (screen.WorkingArea.IntersectsWith(saved)) return saved;
+        var area = Screen.FromRectangle(saved).WorkingArea;
+        var size = new Size(Math.Min(saved.Width, area.Width), Math.Min(saved.Height, area.Height));
+        return new Rectangle(area.Left + (area.Width - size.Width) / 2, area.Top + (area.Height - size.Height) / 2, size.Width, size.Height);
+    }
+
+    private void SetWindowMode(FormWindowState desired, bool show) {
+        var saved = normalBounds;
+        restoring = true;
+        try {
+            // Use the managed state setter for both transitions, so WinForms and
+            // Windows keep the same restore rectangle. Native SetWindowPlacement
+            // alone left WinForms' cached normal bounds out of sync.
+            WindowState = FormWindowState.Normal;
+            if (!saved.IsEmpty) Bounds = VisibleBounds(saved);
+            if (show && !Visible) Show();
+            if (desired == FormWindowState.Maximized) WindowState = FormWindowState.Maximized;
+        } finally { restoring = false; }
+        RememberNormalBounds(); TraceWindow("mode " + desired);
+    }
+
+    private void TraceWindow(string reason) {
+        if (!traceWindow || log == null || !IsHandleCreated) return;
+        WindowRect rect;
+        if (GetWindowRect(Handle, out rect)) log("Fenster " + reason + ": state=" + WindowState + " zoomed=" + IsZoomed(Handle) + " iconic=" + IsIconic(Handle) + " bounds=" + rect.Left + "," + rect.Top + "," + rect.Right + "," + rect.Bottom + " normal=" + normalBounds);
     }
 
     protected override void WndProc(ref Message message) {
@@ -147,17 +161,30 @@ internal sealed class DesktopWindow : Form {
             message.Result = IntPtr.Zero;
             return;
         }
+        if (message.Msg == WmSysCommand && !shuttingDown && !restoring && Visible) {
+            long command = message.WParam.ToInt64() & 0xfff0;
+            if (command == ScMaximize || command == ScRestore) {
+                TraceWindow("command " + command);
+                if (command == ScRestore && IsIconic(Handle)) Open(null);
+                else { RememberNormalBounds(); SetWindowMode(command == ScMaximize ? FormWindowState.Maximized : FormWindowState.Normal, false); }
+                message.Result = IntPtr.Zero; return;
+            }
+        }
         base.WndProc(ref message);
     }
 
     protected override void OnResize(EventArgs e) {
         base.OnResize(e);
         if (shuttingDown || IsDisposed || restoring) return;
-        if (WindowState != FormWindowState.Minimized) restoreState = WindowState;
-        else if (Visible) BeginInvoke((Action)delegate {
+        RememberNormalBounds(); TraceWindow("resize");
+        if (WindowState == FormWindowState.Minimized && Visible) BeginInvoke((Action)delegate {
             // Windows shortcuts and other native callers can minimize without SC_MINIMIZE.
             if (!shuttingDown && !IsDisposed && !restoring && Visible && WindowState == FormWindowState.Minimized) HideToTray();
         });
+    }
+
+    protected override void OnLocationChanged(EventArgs e) {
+        base.OnLocationChanged(e); RememberNormalBounds();
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e) {
@@ -172,16 +199,12 @@ internal sealed class DesktopWindow : Form {
     internal void Shutdown() { if (!IsDisposed) { shuttingDown = true; Close(); Dispose(); } }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct WindowPlacement {
-        internal int Length, Flags, ShowCommand;
-        internal int MinX, MinY, MaxX, MaxY;
+    private struct WindowRect {
         internal int Left, Top, Right, Bottom;
     }
-    [DllImport("user32.dll")] private static extern bool GetWindowPlacement(IntPtr window, ref WindowPlacement placement);
-    [DllImport("user32.dll")] private static extern bool SetWindowPlacement(IntPtr window, ref WindowPlacement placement);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out WindowRect rect);
+    [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
-    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
-    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool IsWow64Process2(IntPtr process, out ushort processMachine, out ushort nativeMachine);
