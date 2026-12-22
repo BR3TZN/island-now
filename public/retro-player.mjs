@@ -1,5 +1,6 @@
 // Original pixel artwork at the classic 275 x 116 player size. No audio analysis.
 // The bitmap letters and segment clock stay independent of installed system fonts.
+import { linePath, progressShape } from './progress-shapes.mjs';
 const LETTERS = {
   ' ': [0,0,0,0,0,0,0], '?': [14,17,1,2,4,0,4],
   A:[14,17,17,31,17,17,17], B:[30,17,17,30,17,17,30], C:[14,17,16,16,16,17,14], D:[30,17,17,17,17,17,30],
@@ -145,7 +146,13 @@ export function createRetroRenderer(canvas, Path = globalThis.Path2D) {
     if (settings.showProgress !== false) {
       box(c, 17, 74, 247, 10, '#252537', false); box(c, 18, 76, 245, 6, '#313147');
       const ratio = track?.duration ? clamp((Number(frame.progress) || 0) / track.duration, 0, 1) : 0;
-      knob(c, 18 + Math.round(ratio * 217), 74, 29, 10, true);
+      const shape = progressShape(settings.progressShape);
+      if (shape === 'straight') knob(c, 18 + Math.round(ratio * 217), 74, 29, 10, true);
+      else {
+        c.save(); c.translate(18, 75); c.strokeStyle = color; c.lineWidth = 1; c.lineCap = 'round'; c.globalAlpha = .25;
+        c.beginPath(); c.moveTo(0, 4); c.lineTo(245, 4); c.stroke(); c.globalAlpha = 1;
+        c.beginPath(); c.rect(0, 0, ratio * 245, 8); c.clip(); c.setLineDash(shape === 'dots' ? [1, 4] : []); c.stroke(new Path2D(linePath(shape, 245, 8))); c.restore();
+      }
     }
 
     [17,40,63,86,109].forEach(x => button(c, x, 91, 23, 18));

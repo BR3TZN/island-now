@@ -3,14 +3,19 @@ import { startWidgetPolling } from './widget-polling.mjs';
 import { THEME_IDS, MOTION_IDS } from './themes.mjs';
 import { dominantAccent, readableAccent } from './cover-colors.mjs';
 import { createRetroRenderer } from './retro-player.mjs';
+import { createProgressLine, progressShape, progressRatio } from './progress-shapes.mjs';
+import { createCustomRenderer } from './custom-renderer.mjs';
 const $ = id => document.getElementById(id);
 const state = new WidgetState(); const card = $('widget');
 const renderRetro = createRetroRenderer($('retro-player'));
+const renderLine = createProgressLine(document.querySelector('.progress-track'));
+const custom = createCustomRenderer($('custom-widget'));
 const preview = new URLSearchParams(location.search).get('preview') === '1';
 const key = location.pathname.match(/^\/overlay\/([A-Za-z0-9_-]{43})$/)?.[1];
 let settings = {}, lastTrack = '';
 const coverColors = new Map();
 let trackRevision = 0, lastReveal, appVersion;
+let previousTracks = [], noteTrack, previewContext;
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const time = ms => { const n = Math.floor(Math.max(0, ms) / 1000); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 const color = x => /^#[0-9a-f]{6}$/i.test(x || '') ? x : '#1ed760';
@@ -100,22 +105,42 @@ function receive(data) {
   if (!data || typeof data !== 'object') return;
   if (data.appVersion) { if (appVersion && data.appVersion !== appVersion) { location.reload(); return; } appVersion = data.appVersion; }
   settings = data.settings || settings; data.settings = settings;
+  if (data.previewContext !== previewContext) { previewContext = data.previewContext; previousTracks = []; noteTrack = undefined; }
+  if (data.track) {
+    const key = `${data.source || data.track.source || 'spotify'}:${data.track.id}`;
+    if (noteTrack && noteTrack.key !== key) previousTracks = [...previousTracks, noteTrack].slice(-2);
+    noteTrack = { key, title: data.track.title, artist: data.track.artist };
+  }
   const provider = data.source || data.track?.source || 'spotify';
   $('provider-name').textContent = provider === 'youtube-music' ? 'YouTube Music' : provider === 'youtube' ? 'YouTube' : 'Spotify';
   $('spotify-logo').hidden = provider !== 'spotify'; $('youtube-logo').hidden = provider === 'spotify';
   card.dataset.source = provider;
   state.update(data);
   card.dataset.theme = THEME_IDS.includes(settings.theme) ? settings.theme : 'island';
+  card.dataset.progressShape = progressShape(settings.progressShape);
+  document.body.classList.toggle('custom-layout', card.dataset.theme === 'custom');
+  if (card.dataset.theme === 'custom') {
+    custom.configure(settings.customWidget);
+    const config = settings.customWidget || { width: 800, height: 200 };
+    card.style.setProperty('--custom-width', `${config.width}px`); card.style.setProperty('--custom-height', `${config.height}px`);
+  }
   card.dataset.motion = MOTION_IDS.includes(settings.motion) ? settings.motion : 'fade';
   card.style.setProperty('--motion-duration', `${Math.max(150, Math.min(1500, settings.motionDuration || 650))}ms`);
   const width = Math.max(320, Math.min(720, Number(settings.width) || 600));
   document.documentElement.style.setProperty('--width', `${width}px`);
   card.classList.toggle('narrow', width < 460);
+  const history = width < 460 ? previousTracks.slice(-1) : previousTracks;
+  const historyKey = JSON.stringify(history);
+  if ($('note-history').dataset.key !== historyKey) {
+    const entries = history.map(track => { const row = document.createElement('div'); row.className = 'note-history-entry'; const title = document.createElement('span'), artist = document.createElement('small'); title.textContent = track.title; artist.textContent = track.artist; row.append(title, artist); return row; });
+    $('note-history').replaceChildren(...entries); $('note-history').dataset.key = historyKey;
+  }
+  card.style.setProperty('--note-row', String(history.length));
   card.classList.toggle('paused', data.status === 'paused');
   card.classList.toggle('no-cover', settings.showCover === false);
   card.classList.toggle('no-time', settings.showTime === false);
   card.classList.toggle('no-progress', settings.showProgress === false);
-  $('play-label').textContent = card.dataset.theme === 'warcraft'
+  $('play-label').textContent = card.dataset.theme === 'note' ? 'setlist' : card.dataset.theme === 'warcraft'
     ? data.status === 'paused' ? 'QUEST PAUSIERT' : 'MUSIKQUEST'
     : data.status === 'paused' ? 'PAUSIERT' : 'LÄUFT GERADE';
   if (data.track) {
@@ -135,8 +160,11 @@ function draw() {
   card.classList.toggle('hidden', !frame.visible);
   if (state.data?.track) {
     $('elapsed').textContent = time(frame.progress);
-    $('progress-fill').style.width = `${state.data.track.duration ? frame.progress / state.data.track.duration * 100 : 0}%`;
+    const ratio = progressRatio(frame.progress, state.data.track.duration);
+    $('progress-fill').style.width = `${ratio * 100}%`;
+    if (settings.progressShape !== 'straight') renderLine(settings.progressShape, ratio);
   }
+  if (settings.theme === 'custom') custom.draw(state.data, frame.progress, { transition: reducedMotion() ? 'none' : settings.trackTransition, duration: settings.motionDuration });
   if (settings.theme === 'linamp') renderRetro({ track: state.data?.track, status: state.data?.status, progress: frame.progress, settings, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(), reducedMotion: reducedMotion() });
 }
 $('cover').addEventListener('load', updateAccent);

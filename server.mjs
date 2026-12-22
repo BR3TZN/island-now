@@ -48,7 +48,21 @@ export function createApp({ store = createStore(process.env.ISLAND_DATA_DIR || j
   let origin = `http://127.0.0.1:${port}`;
   const callback = () => `${origin}/auth/callback`;
   const coverHash = url => createHash('sha256').update(url).digest('hex').slice(0, 16);
-  const playbackView = (p, data) => data.track?.cover ? { ...data, track: { ...data.track, cover: `/api/cover/${p.overlayKey}/${coverHash(data.track.cover)}` } } : data;
+  const requestLabels = new Map();
+  const playbackView = (p, data) => {
+    let requester = '';
+    if (data.source === 'spotify' && data.track) {
+      let label = requestLabels.get(p.id);
+      if (label?.trackId !== data.track.id && data.status === 'playing') {
+        const request = p.songRequests?.history?.find(item => item.status === 'queued' && !item.playedAt && item.trackUri === `spotify:track:${data.track.id}` && item.at > now() - 86400000);
+        label = { trackId: data.track.id, user: request?.user || '' }; requestLabels.set(p.id, label);
+        if (request) { request.playedAt = now(); store.save(); }
+      }
+      if (label?.trackId === data.track.id) requester = label.user;
+    }
+    const result = { ...data, requester };
+    return data.track?.cover ? { ...result, track: { ...data.track, cover: `/api/cover/${p.overlayKey}/${coverHash(data.track.cover)}` } } : result;
+  };
   const publicProfile = p => ({ id: p.id, label: p.label, clientId: p.clientId, connected: spotify.connected(p), connectedAt: p.connectedAt || null, youtube: youtube.view(p), settings: { ...DEFAULT_SETTINGS, ...p.settings }, overlayUrl: `${origin}/overlay/${p.overlayKey}` });
   const json = (res, status, data) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(data)); };
   const redirect = (res, url, cookie) => { res.writeHead(303, { Location: url, ...(cookie ? { 'Set-Cookie': cookie } : {}) }); res.end(); };
@@ -70,7 +84,7 @@ export function createApp({ store = createStore(process.env.ISLAND_DATA_DIR || j
   }
   async function body(req) {
     let size = 0; const chunks = [];
-    for await (const chunk of req) { size += chunk.length; if (size > 16384) throw Object.assign(new Error('Anfrage zu groß.'), { status: 413 }); chunks.push(chunk); }
+    for await (const chunk of req) { size += chunk.length; if (size > 262144) throw Object.assign(new Error('Anfrage zu groß.'), { status: 413 }); chunks.push(chunk); }
     try { const data = JSON.parse(Buffer.concat(chunks).toString('utf8')); if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error(); return data; }
     catch { throw Object.assign(new Error('Ungültige Eingabe.'), { status: 400 }); }
   }
@@ -78,6 +92,9 @@ export function createApp({ store = createStore(process.env.ISLAND_DATA_DIR || j
     '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/styles.css': ['styles.css', 'text/css'],
     '/song-requests.js': ['song-requests.js', 'text/javascript'],
     '/youtube.js': ['youtube.js', 'text/javascript'],
+    '/widget-editor.js': ['widget-editor.js', 'text/javascript'], '/editor.css': ['editor.css', 'text/css'],
+    '/custom-widget.mjs': ['custom-widget.mjs', 'text/javascript'], '/custom-renderer.mjs': ['custom-renderer.mjs', 'text/javascript'], '/progress-shapes.mjs': ['progress-shapes.mjs', 'text/javascript'],
+    '/fonts/caveat.ttf': ['fonts/caveat.ttf', 'font/ttf'], '/fonts/Caveat-OFL.txt': ['fonts/Caveat-OFL.txt', 'text/plain'],
     '/auth/complete': ['auth-complete.html', 'text/html'],
     '/widget.js': ['widget.js', 'text/javascript'], '/widget-state.mjs': ['widget-state.mjs', 'text/javascript'], '/widget.css': ['widget.css', 'text/css'],
     '/widget-polling.mjs': ['widget-polling.mjs', 'text/javascript'],
@@ -91,7 +108,7 @@ export function createApp({ store = createStore(process.env.ISLAND_DATA_DIR || j
   const server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://i.scdn.co https://image-cdn-ak.spotifycdn.com https://image-cdn-fa.spotifycdn.com https://mosaic.scdn.co; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'");
     try {
       const actualPort = new URL(origin).port;
       if (req.headers.host === `localhost:${actualPort}` && req.method === 'GET') return redirect(res, `${origin}${req.url.startsWith('/') && !req.url.startsWith('//') ? req.url : '/'}`);

@@ -2,7 +2,8 @@
 // always come from the live server and must never be restored from this cache.
 const CACHE = 'island-overlay-shell-__ISLAND_VERSION__';
 const ASSETS = ['/overlay.html', '/widget.js', '/widget-state.mjs', '/widget-polling.mjs',
-  '/themes.mjs', '/cover-colors.mjs', '/retro-player.mjs', '/widget.css', '/quest-parchment.svg'];
+  '/themes.mjs', '/cover-colors.mjs', '/retro-player.mjs', '/widget.css', '/quest-parchment.svg',
+  '/custom-widget.mjs', '/custom-renderer.mjs', '/progress-shapes.mjs', '/fonts/caveat.ttf'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

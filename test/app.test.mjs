@@ -246,7 +246,8 @@ test('Static assets resolve; no external JS and no broken DOM references in cont
   const js = await (await f.call('/app.js')).text();
   const requestsJs = await (await f.call('/song-requests.js')).text();
   const youtubeJs = await (await f.call('/youtube.js')).text();
-  for (const m of (js + requestsJs + youtubeJs).matchAll(/\$\('([^']+)'\)/g)) assert.ok(ids.has(m[1]), `Missing element ${m[1]}`);
+  const editorJs = await (await f.call('/widget-editor.js')).text();
+  for (const m of (js + requestsJs + youtubeJs + editorJs).matchAll(/\$\('([^']+)'\)/g)) assert.ok(ids.has(m[1]), `Missing element ${m[1]}`);
   for (const path of ['/app.js', '/song-requests.js', '/youtube.js', '/styles.css', '/widget.js', '/widget-state.mjs', '/widget-polling.mjs', '/overlay/worker.js', '/retro-player.mjs', '/themes.mjs', '/cover-colors.mjs', '/widget.css', '/overlay.html', '/demo-cover.svg', '/quest-parchment.svg', '/favicon.svg', '/help.html', '/auth/complete']) assert.equal((await f.call(path)).status, 200, path);
   const worker = await (await f.call('/overlay/worker.js')).text();
   assert.ok(worker.includes(`island-overlay-shell-${f.state.version}`)); assert.equal(worker.includes('__ISLAND_VERSION__'), false);
@@ -256,7 +257,7 @@ test('Static assets resolve; no external JS and no broken DOM references in cont
   const overlayIds = new Set([...overlay.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
   const widget = await (await f.call('/widget.js')).text();
   for (const m of widget.matchAll(/\$\('([^']+)'\)/g)) assert.ok(overlayIds.has(m[1]), `Missing widget element ${m[1]}`);
-  assert.equal(/\.innerHTML\s*=/.test(js + requestsJs + youtubeJs + widget), false);
+  assert.equal(/\.innerHTML\s*=/.test(js + requestsJs + youtubeJs + editorJs + widget), false);
 });
 
 test('All seven themes, cover colors and animation settings survive persistence', async t => {

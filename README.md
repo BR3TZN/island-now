@@ -32,6 +32,29 @@ Unter **Einstellungen → Updates** prüft die Oberfläche auf Wunsch beim Öffn
 
 Der GitHub-Release-Workflow und ein Windows-Publizierungsskript sind vorbereitet. Erst nach der Veröffentlichung ist das Projekt online erreichbar. Die vorherige Entwicklungs-ZIP 1.1 benötigt einmalig ein manuelles Update auf 1.2. [Veröffentlichung und spätere Releases](docs/RELEASES.md).
 
+## Eigene Widgets gestalten
+
+Unter **Widget-Editor** eine der fünf Startvorlagen laden oder mit einer leeren Arbeitsfläche beginnen. Links Elemente hinzufügen, in der Mitte verschieben und am Griff rechts unten skalieren. Rechts bearbeitest du die ausgewählte Ebene; **Arbeitsfläche bearbeiten** öffnet die Größe und den Hintergrund des gesamten Widgets. **Transparent** lässt den Hintergrund für OBS durchsichtig.
+
+- Elemente: Albumcover, Text, Fortschrittslinie, Ring, Rechteck, Kreis, HTTPS-Bild und Symbol. Bis zu 40 Ebenen pro Widget; in der Ebenenliste auswählen, sperren oder ausblenden. „Nach vorn“ und „Nach hinten“ ändern die Reihenfolge.
+- Im Text beispielsweise `{title}`, `{artist}`, `{album}`, `{elapsed}`, `{duration}`, `{remaining}`, `{source}` oder `{status}` einsetzen. Das Auswahlfeld fügt diese Felder ein. `{requester}` steht für einen von Island Now erfolgreich eingereihten und dem aktuellen Spotify-Titel zugeordneten Songwunsch; bei anderen Titeln bleibt das Feld leer. Die Bedingung **Bei Songwunsch** blendet solche Elemente nur bei vorhandener Zuordnung ein. Über Streamer.bot oder andere Programme eingereihte Wünsche haben in Island Now keinen zugeordneten Namen.
+- Farben können fest gewählt werden oder dem Akzent folgen. Bei **Akzent / Cover** gilt die unter Widget eingestellte Akzentfarbe; **Akzentfarbe aus Cover** passt sie an die aktuelle Musik an. Die Schrift **Handschrift** wird lokal mitgeliefert und braucht keinen Font-Download beim Verwenden.
+- **Linienform** bietet Gerade, Welle, Zickzack, Punkte und Stufen. Die Linie beziehungsweise der Ring bildet den tatsächlichen Fortschritt ab. Die Sichtbarkeit von Cover, Fortschritt und reinen Zeitfeldern berücksichtigt auch die Schalter in der Widget-Ansicht.
+- Änderungen werden pro Profil automatisch gespeichert und aktivieren den Stil **Eigenes Widget**. **Speichern** übernimmt auch eine unveränderte Startvorlage. Demo und Live verwenden denselben Entwurf. Die bestehende OBS-URL bleibt gleich; in OBS die im Editor angezeigte Arbeitsflächengröße als Breite und Höhe eintragen.
+- **Export** lädt eine `.island-widget.json` herunter. **Import** übernimmt eine solche Datei; Rückgängig stellt den vorherigen Entwurf wieder her. Exportiert werden Entwurf, Feldnamen und selbst eingetragene Bild-URLs, keine Spotify-/Twitch-Anmeldung und keine aktuell aufgelösten Musikdaten.
+
+| Bedienung | Wirkung |
+| --- | --- |
+| Ziehen / Griff rechts unten | Verschieben / Größe ändern |
+| Umschalt beim Ziehen / Skalieren | Achse / Seitenverhältnis halten |
+| Pfeiltasten / Umschalt + Pfeiltasten | 1 px / 10 px verschieben |
+| Strg+D / Entf | Ausgewählte Ebene duplizieren / löschen |
+| Strg+Z / Strg+Umschalt+Z | Rückgängig / Wiederholen |
+| Strg+S | Speichern |
+| Strg+Mausrad / Leertaste+Ziehen | Zoomen / Arbeitsfläche verschieben |
+
+Die fünf zusätzlichen fertigen Designs stehen auch direkt unter **Widget → Dein Look** bereit. **Notizzettel** zeigt bis zu zwei zuvor in dieser Browserquelle gelesene Titel; nach einem Neuladen beginnt diese Liste leer. Das größere Blatt braucht die in der Oberfläche angezeigte OBS-Höhe. [Caveat-Schrift und SIL-Lizenz](public/fonts/Caveat-OFL.txt).
+
 ## YouTube und YouTube Music verbinden
 
 1. Unter **Verbindungen → YouTube** die Browsererweiterung herunterladen und das ZIP vollständig in einen dauerhaften Ordner entpacken. Im enthaltenen Ordner `Island-Now` liegt `manifest.json`.

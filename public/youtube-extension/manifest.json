@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Island Now – YouTube",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "minimum_chrome_version": "120",
   "description": "Zeigt den laufenden Titel aus YouTube und YouTube Music im lokalen Island-Now-Widget an.",
   "permissions": ["storage"],
